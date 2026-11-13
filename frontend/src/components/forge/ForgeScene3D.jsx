@@ -13,6 +13,7 @@ import { createSmith } from './three/character';
 import { createWorld, LAYOUT } from './three/world';
 import { createBlade, KPX } from './three/blade3d';
 import { swing, strokeProfile, TOP, U_IMP } from './three/swing';
+import { createDirector, stepDirector } from './three/director';
 import { heatRGB } from './three/heat';
 import { cssColor, glowTexture, streakTexture, smokeTexture, raysTexture, ringTexture } from './three/util';
 import './scene.css';
@@ -27,13 +28,16 @@ import './scene.css';
 */
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const BASE = { x: 0.28, z: -0.05 };
+const BASE = { x: 0.18, z: -0.12 };
+/* at the furnace: the steel enters the mouth along FORGE_D (yaw about +y, blade axis = local +x); the tip rests in the coals */
+const FORGE_TIP = V(-1.2, 0.57, -0.74), FORGE_YAW = 135 * (Math.PI / 180), FORGE_BODY_YAW = -98 * (Math.PI / 180);
 const BILLET = V(0.74, 0.962, -0.02);
 const IMPACT = V(LAYOUT.anvil.x, 0.985, LAYOUT.anvil.z);
 const QUENCH_X = 1.98;
 const CAM = { x: 0.85, y: 1.5, z: 4.5, ty: 1.1 };
 const N_SPARK = 44, N_STEAM = 20, N_PETAL = 26;
 const DEG = Math.PI / 180;
+const BASE_YAW = 52 * DEG;
 const SPARK_COL = [0xffd24a, 0xff8a2a, 0xfff3d6, 0xff4a2a];
 
 /* hammer geometry (see character.js): grip → head centre 0.40 m along the handle; the face is 0.10 m off the handle axis */
@@ -62,7 +66,7 @@ export default function ForgeScene3D({
     const mobile = root.clientWidth < 480;
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false }); }
-    catch { P.current.onFallback && P.current.onFallback(); return undefined; }
+    catch (err) { console.error('[ForgeScene] could not create the WebGL renderer — falling back to the SVG scene.', err); P.current.onFallback && P.current.onFallback(); return undefined; }
     const Q = { dpr: Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 1.75), bloom: true, shadows: true, slow: 0, level: 0 };
     renderer.setPixelRatio(Q.dpr);
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
@@ -92,7 +96,7 @@ export default function ForgeScene3D({
 
     /* weapon (rebuilt when the weapon type changes) */
     let wpnKey = null, blade = null;
-    const weaponHolder = new THREE.Group(); scene.add(weaponHolder);
+    const weaponHolder = new THREE.Group(); weaponHolder.rotation.order = 'YZX'; scene.add(weaponHolder);      // roll about its own axis, then pitch, then yaw
     const buildBlade = (key) => {
       if (blade) { weaponHolder.remove(blade.group); blade.dispose(); }
       const wp = WEAPONS[key] || WEAPONS.katana;
@@ -130,11 +134,12 @@ export default function ForgeScene3D({
     /* simulation state */
     const st = {
       phase: null, t: 0, time: 0, u: 0, freeze: 0, shake: 0, squash: 0, flinchV: 0, lastFlinch: P.current.flinch || 0, revealed: false,
-      heat: 0.95, reheat: 0, flare: 0, blink: 2.5, blinkT: 0, stride: 0, prevX: BASE.x, acc: 0, visible: true, hissed: false,
+      heat: 0.95, reheat: 0, flare: 0, blink: 2.5, blinkT: 0, stride: 0, prevX: BASE.x, prevZ: BASE.z, impactPrev: false, acc: 0, visible: true, hissed: false,
       sm: {}, sp: Array.from({ length: N_SPARK }, () => ({ on: false })), stm: Array.from({ length: N_STEAM }, () => ({ on: false })),
       pt: Array.from({ length: N_PETAL }, () => ({ on: false })), smAcc: 0, ptAcc: 0, fountAcc: 0, bx: -1,
       ropes: [createRope(6, 0.028), createRope(6, 0.034)], ropeInit: false, lan: { x: 0, v: 0 }, par: { x: 0, y: 0 },
       sh: { R: V(0.05, 1.45, 0.2), L: V(0.5, 1.45, 0.0) }, look: { x: 0, y: 0 }, ripple: 0, ripT: 0,
+      dir: createDirector(), fz: 0, insp: 0, bodyX: BASE.x, bodyZ: BASE.z, wdir: 1, wasPull: 0, wasAcc: false,
       wasHam: false, k: 0, stroke: { amp: 1, speed: 1, tap: false }, rec: { x: 0, v: 0 }, tk: { x: 0, v: 0 }, slideT: 0, slideCur: 0, look3: V(0.9, 1.1, 0.1), walkA: 0,
     };
     const sm = (k, v, rate, dt) => (st.sm[k] = approach(st.sm[k] === undefined ? v : st.sm[k], v, dt, rate));
@@ -148,7 +153,7 @@ export default function ForgeScene3D({
     const onLeave = () => { ptr.current = { x: 0, y: 0 }; };
     root.addEventListener('pointermove', onPtr); root.addEventListener('pointerleave', onLeave);
     let lost = false;
-    const onLost = (e) => { e.preventDefault(); lost = true; P.current.onFallback && P.current.onFallback(); };
+    const onLost = (e) => { e.preventDefault(); lost = true; console.warn('[ForgeScene] WebGL context lost — falling back to the SVG scene.'); P.current.onFallback && P.current.onFallback(); };
     canvas.addEventListener('webglcontextlost', onLost);
 
     const tmpA = V(), tmpB = V(), tmpC = V(), handR = { pos: V(), dir: V(0, 1, 0), toward: V(0, 0, 1) }, handL = { pos: V(), dir: V(1, 0, 0), toward: V(0, 0, 1) };
@@ -168,6 +173,7 @@ export default function ForgeScene3D({
       if (ph !== st.phase) {
         st.phase = ph; st.t = 0; st.revealed = false; st.u = 0; st.heat = 0.95; st.reheat = 0; st.hissed = false; st.ptAcc = 0; st.fountAcc = 0;
         if (reduce && ph === 'accepted') st.t = 5.3;
+        else if (ph === 'accepted') st.t = -(st.fz * 0.95 + st.insp * 0.5);   // finish walking back from the fire first
       }
       st.t += dt; st.time += dt;
       if (p._t != null) st.t = p._t;
@@ -185,8 +191,19 @@ export default function ForgeScene3D({
       st.flinchV = Math.max(0, st.flinchV - dt * 2.2);
       const fl = st.flinchV * st.flinchV;
 
+      /* what is he doing? (three/director.js) — at the anvil, at the fire, or looking at the steel */
+      let dO;
+      if (reduce) dO = { canHammer: false, fzT: ph === 'heating' ? 1 : 0, inspT: 0, roll: 0, pull: 0, soak: ph === 'heating' };
+      else dO = stepDirector(st.dir, dt, { phase: ph, heat: st.heat, impact: st.impactPrev });
+      st.impactPrev = false;
+      const ov = window.__FORGE_DEBUG && window.__forgeDirOv;
+      if (ov) dO = { ...dO, fzT: ov.fz != null ? ov.fz : dO.fzT, inspT: ov.insp != null ? ov.insp : dO.inspT, roll: ov.roll != null ? ov.roll : dO.roll, pull: ov.pull != null ? ov.pull : dO.pull, soak: ov.fz != null ? ov.fz > 0.5 : dO.soak, canHammer: ov.fz != null || ov.insp != null ? false : dO.canHammer };
+      st.fz = reduce || (ov && ov.fz != null) ? dO.fzT : stepTo(st.fz, dO.fzT, dt / 0.95);
+      st.insp = dO.inspT;                                                    // the director already eases it
+      const fzS = ss(st.fz);
+
       /* hammer cycle (with hit-stop) — the curves live in three/swing.js */
-      const hammering = !reduce && (ph === 'strike' || (ph === 'forging' && st.reheat <= 0) || (ph === 'accepted' && t < 0.7));
+      const hammering = !reduce && dO.canHammer && st.fz < 0.02 && (ph === 'strike' || ph === 'forging' || (ph === 'accepted' && t < 0.7 && t > -0.01));
       const hdt = st.freeze > 0 ? 0 : dt; st.freeze = Math.max(0, st.freeze - dt);
       let impact = false, hitAmp = 1;
       if (hammering) {
@@ -196,7 +213,7 @@ export default function ForgeScene3D({
         if (p._u != null) st.u = p._u;
         else {
           st.u += hdt / per;
-          if (prev < U_IMP && st.u >= U_IMP) { impact = true; hitAmp = st.stroke.amp; st.k++; st.stroke = strokeProfile(st.k); st.slideT = st.stroke.tap ? st.slideT : SLIDES[st.k % 4]; }
+          if (prev < U_IMP && st.u >= U_IMP) { impact = true; st.impactPrev = true; hitAmp = st.stroke.amp; st.k++; st.stroke = strokeProfile(st.k); st.slideT = st.stroke.tap ? st.slideT : SLIDES[st.k % 4]; }
           if (st.u >= 1) st.u -= 1;
         }
       } else st.wasHam = false;
@@ -207,14 +224,14 @@ export default function ForgeScene3D({
       springStep(st.rec, 0, Math.min(dt, 1 / 30), 220, 16); springStep(st.tk, 0, Math.min(dt, 1 / 30), 300, 13);
 
       /* cooling / reheating */
-      if (ph === 'forging') {
-        if (st.reheat > 0) { st.reheat -= dt; st.heat = Math.min(0.97, st.heat + dt * 0.36); st.flare = Math.sin(Math.PI * clamp(1 - st.reheat / 1.3)); }
-        else { st.heat -= dt * 0.012; st.flare = approach(st.flare, 0, dt, 5); if (st.heat < 0.5) st.reheat = 1.3; }
-      } else st.flare = approach(st.flare, 0, dt, 5);
+      const inFire = dO.soak && st.fz > 0.97;
+      if (inFire && ph === 'forging') st.heat = Math.min(0.97, st.heat + dt * 0.36);
+      else if (ph === 'forging') st.heat = Math.max(0.2, st.heat - dt * (dO.pull > 0 ? 0.03 : 0.012));
+      st.flare = approach(st.flare, inFire ? 0.32 + 0.22 * Math.sin(st.time * 2.1) + (ph === 'forging' ? 0.25 : 0) : 0, dt, inFire ? 3 : 5);
 
       /* weapon state per phase */
-      let wL = 52, ws = 0, wc = 0, wHeat = 0, wAng = 0, handleOp = 0, hamonOp = 0, tongsOp = 1, fin = 0, glint = -1, walk = 0, low = 0, rayK = 0;
-      let wx = BILLET.x - st.slideCur, wy = BILLET.y, wz = BILLET.z;
+      let wL = 52, ws = 0, wc = 0, wHeat = 0, wAng = 0, handleOp = 0, hamonOp = 0, tongsOp = 1, fin = 0, glint = -1, walk = 0, low = 0, rayK = 0, pullB = 0;
+      let wx = BILLET.x - st.slideCur, wy = BILLET.y, wz = BILLET.z, wYaw = 0, wRoll = 0;
       const accepted = ph === 'accepted';
       if (ph === 'cold') { wHeat = p.heat * 0.12; tongsOp = 0; }
       else if (ph === 'heating') wHeat = 0.1 + p.heat * 0.85;
@@ -223,7 +240,6 @@ export default function ForgeScene3D({
       else if (ph === 'forging') {
         wL = lerp(46, Wp.L * 0.92, easeOut(Math.min(prog / 0.75, 1)));
         ws = ss((prog - 0.25) / 0.6); wc = Wp.curve * 0.25 * ws; wHeat = st.heat;
-        wy += 0.05 * Math.sin(Math.PI * clamp(st.flare));
       } else if (accepted) {
         wL = Wp.L; ws = 1;
         walk = ss((t - 0.7) / 1.1);
@@ -233,29 +249,49 @@ export default function ForgeScene3D({
         wHeat = 0.85 * (1 - ss((t - 2.0) / 1.2));
         hamonOp = ss((t - 3.4) / 1.0); handleOp = ss((t - 3.6) / 0.8); tongsOp = 1 - fin; rayK = ss((t - 4.4) / 0.6);
         wx = lerp(BILLET.x, QUENCH_X, walk); wz = lerp(BILLET.z, 0.1, walk);
-        wy = lerp(BILLET.y, 1.12, walk) + 0.22 * Math.sin(Math.PI * walk) + (0.665 - 1.12) * low;
+        // plunge: the butt drops from carrying height to just above the water, tip-first, blade a little nose-down (no deep squat)
+        wy = lerp(BILLET.y, 1.12, walk) + 0.22 * Math.sin(Math.PI * walk) + (0.84 - 1.12) * low;
+        wAng = -0.17 * low;
+        // quench sweep: the blade is drawn back and forth through the water, edge down
+        const sweep = ss((t - 2.5) / 0.3) * (1 - ss((t - 3.4) / 0.3));
+        wx += 0.045 * Math.sin((t - 2.5) * 7.5) * sweep; wy += 0.012 * Math.sin((t - 2.5) * 15) * sweep;
+        pullB = t > 2.0 && t < 2.9 ? Math.sin(Math.PI * (t - 2.0) / 0.9) : 0;                   // steam burst: he pulls his head back
         if (t > 4.2) glint = clamp((t - 4.2) / 1.0);
       }
       if (!accepted) { wx = sm('wx', wx, 12, dt); wy = sm('wy', wy, 12, dt); wL = sm('wL', wL, 9, dt); }
       else { st.sm.wx = wx; st.sm.wy = wy; st.sm.wL = wL; }
       wHeat = sm('wHeat', wHeat, 5, dt);
+      const wLm0 = wL * KPX;
+
+      /* the steel in the fire: tip in the coals, butt towards him. A colour check draws it out; feeding the fire shuffles it a little. */
+      if (dO.pull > 0.5 && st.wasPull <= 0.5 && !reduce) for (let i = 0; i < 9; i++) spawnSpark(FORGE_TIP.x + (Math.random() - 0.5) * 0.4, 0.62, FORGE_TIP.z + 0.25 + Math.random() * 0.2, (Math.random() - 0.3) * 0.9, 0.7 + Math.random() * 1.1, (Math.random() - 0.2) * 0.7, 0.5 + Math.random() * 0.4, (Math.random() * 2) | 0);
+      st.wasPull = dO.pull;
+      const pull = dO.pull, rollK = Math.sin(st.time * 0.9) * 0.35 * (1 - pull);
+      const dF = DF.set(Math.cos(FORGE_YAW), 0, -Math.sin(FORGE_YAW));
+      const shuffle = reduce ? 0 : Math.sin(st.time * 1.7) * 0.018 * (1 - pull);
+      const pF = V(FORGE_TIP.x - dF.x * (wLm0 - shuffle - 0.34 * pull), FORGE_TIP.y - dF.y * wLm0 + 0.07 * pull, FORGE_TIP.z - dF.z * (wLm0 - shuffle - 0.34 * pull));
+      const syF = Math.sin(FORGE_BODY_YAW), cyF = Math.cos(FORGE_BODY_YAW);
+      const hF = tmpC.set(pF.x + dF.x * 0.03 - dF.x * 0.30, pF.y + 0.11, pF.z + dF.z * 0.03 - dF.z * 0.30);            // tongs hand at the forge
+      const stand = { x: hF.x - syF * 0.40 - cyF * 0.12, z: hF.z - cyF * 0.40 + syF * 0.12 };                           // body derived from it
 
       /* body placement */
-      const bx = accepted ? (t < 3.6 ? lerp(BASE.x, 1.38, walk) : lerp(1.38, 1.0, ss((t - 3.6) / 1.2))) : BASE.x;
-      const bz = accepted ? lerp(BASE.z, 0.46, ss(walk * 2)) + 0.1 * ss((t - 3.6) / 1.2) : BASE.z;
-      const walkV = Math.abs(bx - st.prevX) / Math.max(dt, 1e-3); st.stride += Math.abs(bx - st.prevX) * 5.2; st.prevX = bx;
+      const bx = accepted && t >= 0 ? (t < 3.6 ? lerp(BASE.x, 1.38, walk) : lerp(1.38, 1.0, ss((t - 3.6) / 1.2))) : lerp(BASE.x, stand.x, fzS);
+      const bz = accepted && t >= 0 ? lerp(BASE.z, 0.46, ss(walk * 2)) + 0.1 * ss((t - 3.6) / 1.2) : lerp(BASE.z, stand.z, fzS);
+      const mvx = bx - st.prevX, mvz = bz - st.prevZ, mv = Math.hypot(mvx, mvz);
+      const walkV = mv / Math.max(dt, 1e-3); st.stride += mv * 5.2; st.prevX = bx; st.prevZ = bz;
+      if (mv > 1e-4) st.wdir = approach(st.wdir, Math.sign(mvx) || st.wdir, dt, 12);
       const walking = walkV > 0.12, walkAmt = clamp(walkV / 0.5);
       const wA = sm('walkA', walking ? 1 : 0, 6, dt);
       const breathe = reduce ? 0 : Math.sin(st.time * 2);
-      const yaw = lerp(40, 24, fin) * DEG + wA * 0.45 - fl * 0.25;
+      const yaw = lerp(lerp(BASE_YAW, FORGE_BODY_YAW, fzS), 24 * DEG, fin) + wA * 0.45 * st.wdir - fl * 0.25;
       const sS = Math.sin(st.stride) * wA, cS = Math.cos(st.stride) * wA;
       const rec = reduce ? 0 : st.rec.x;
       const idleSway = reduce ? 0 : Math.sin(st.time * 0.7) * (1 - hamW) * (1 - wA);
       /* proximal → distal: hips and chest are already driving while the arm is still coming down */
-      const lean = 0.03 + 0.15 * ch.chest + 0.04 * ch.hip + low * 0.5 - fl * 0.3 + wA * 0.05 - rec * 0.03;
+      const lean = 0.03 + 0.15 * ch.chest + 0.04 * ch.hip + low * 0.2 - pullB * 0.14 - fl * 0.3 + wA * 0.05 - rec * 0.03 + fzS * 0.06 + ss(st.insp) * 0.04;
       const twist = -0.12 + 0.2 * ch.chest - sS * 0.09 * wA;
       const pelvisTwist = -0.08 + 0.14 * ch.hip + sS * 0.07;
-      const crouch = low * 0.3 + 0.05 * ch.hip + 0.01 * rec;
+      const crouch = low * 0.1 + 0.05 * ch.hip + 0.01 * rec;
       const shift = { x: 0.045 * ch.hip - 0.01 + cS * 0.022 + idleSway * 0.012, z: 0.07 * ch.hip };
       const heelR = 0.24 * clamp((ch.hip - 0.3) / 0.7);
       const bob = -0.025 * sS * sS;
@@ -274,17 +310,32 @@ export default function ForgeScene3D({
       handR.pos.copy(sR).addScaledVector(DIRV, lerp(rT, rS, rb));
       const th = lerp(TH_TOP, TH_HIT, clamp(ch.wrist, -0.4, 1.3));
       handR.dir.set(Math.cos(th), Math.sin(th), lerp(0.12, -0.2, clamp(ch.wrist, 0, 1))).normalize();
-      const hang = clamp(sm('hang', ph === 'cold' ? 1 : accepted ? ss((t - 0.7) / 0.3) : 0, 8, dt));
+      // hammer hand: hangs at his side whenever the steel is away from the anvil (carrying the hammer down by the leg)
+      const hangT = ph === 'cold' ? 1 : (fzS > 0.01 || st.insp > 0.01 || !dO.canHammer || (accepted && t >= 0.7)) ? 1 : 0;
+      const hang = clamp(sm('hang', accepted && t >= 0 && t < 0.7 && fzS < 0.01 ? 0 : hangT, 8, dt));
       if (hang > 0.001) {
         const gH = tmpA.copy(sR).addScaledVector(RIGHT, 0.05).addScaledVector(FWD, 0.07 + 0.11 * sS); gH.y -= 0.58;
         handR.pos.lerp(gH, hang);
         const thH = -98 * DEG; handR.dir.lerp(tmpB.set(Math.cos(thH), Math.sin(thH), 0.06), hang).normalize();
       }
 
-      const jaw = tmpA.set(wx + 0.04, wy + 0.012, wz);
-      const tongHand = tmpB.set(jaw.x - 0.31, jaw.y + 0.12 + st.tk.x * 0.012, jaw.z - 0.03);
+      /* the steel: anvil pose → (lifted to look at it) → furnace pose */
+      const iS = ss(st.insp);
+      if (iS > 0.001) {
+        const pI = tmpA.copy(sL).addScaledVector(FWD, 0.66).addScaledVector(RIGHT, 0.04); pI.y -= 0.26;
+        wx = lerp(wx, pI.x, iS); wy = lerp(wy, pI.y, iS); wz = lerp(wz, pI.z, iS); wYaw = lerp(wYaw, -0.34, iS); wAng = lerp(wAng, 0.14, iS); wRoll = dO.roll;
+      }
+      if (fzS > 0.001) {
+        wx = lerp(wx, pF.x, fzS); wy = lerp(wy, pF.y, fzS) + 0.16 * Math.sin(Math.PI * fzS); wz = lerp(wz, pF.z, fzS);
+        wYaw = lerp(wYaw, FORGE_YAW, fzS); wAng = lerp(wAng, -0.02, fzS); wRoll = lerp(wRoll, rollK, fzS);
+      }
+      weaponHolder.rotation.set(wRoll, wYaw, wAng);
+      let wq = weaponHolder.quaternion;
+      DV.set(1, 0, 0).applyQuaternion(wq); SV.set(0, 0, 1).applyQuaternion(wq);
+      const jaw0 = tmpA.set(wx, wy, wz).addScaledVector(DV, 0.03); jaw0.y += 0.012;
+      const tongHand = tmpB.copy(jaw0).addScaledVector(DV, -0.30).addScaledVector(SV, 0.07); tongHand.y += 0.10 + st.tk.x * 0.012;
       const lHang = sm('lhang', ph === 'cold' ? 1 : 0, 7, dt);
-      handL.pos.copy(tongHand); handL.dir.subVectors(jaw, tongHand).normalize();
+      handL.pos.copy(tongHand); handL.dir.subVectors(jaw0, tongHand).normalize();
       if (lHang > 0.001) {
         handL.pos.lerp(tmpC.copy(sL).addScaledVector(FWD, 0.05).addScaledVector(RIGHT, -0.04).setY(sL.y - 0.58), lHang);
         handL.dir.lerp(tmpD.set(0.05, -1, 0.1), lHang).normalize();
@@ -293,10 +344,14 @@ export default function ForgeScene3D({
       const finAng = 54 * DEG;
       if (fin > 0) {
         const fbase = tmpC.set(bx + 0.34, 1.16 + 0.02 * Math.sin(st.time * 1.5), bz + 0.2);
-        wx = lerp(wx, fbase.x, fin); wy = lerp(wy, fbase.y, fin); wz = lerp(wz, fbase.z, fin); wAng = lerp(0, finAng, fin);
+        wx = lerp(wx, fbase.x, fin); wy = lerp(wy, fbase.y, fin); wz = lerp(wz, fbase.z, fin); wAng = lerp(wAng, finAng, fin); wRoll = 0.3 * Math.sin(st.time * 1.2) * fin;
         const gx = wx - Math.cos(wAng) * 0.14, gy = wy - Math.sin(wAng) * 0.14;
         handL.pos.lerp(tmpA.set(gx, gy, wz + 0.01), fin); handL.dir.lerp(tmpB.set(Math.cos(wAng), Math.sin(wAng), 0), fin).normalize();
+        weaponHolder.rotation.set(wRoll, wYaw, wAng); wq = weaponHolder.quaternion;
       }
+      weaponHolder.position.set(wx, wy, wz);
+      DV.set(1, 0, 0).applyQuaternion(wq); SV.set(0, 0, 1).applyQuaternion(wq); UPW.set(0, 1, 0).applyQuaternion(wq);
+      JAW.set(wx, wy, wz).addScaledVector(DV, 0.03); JAW.y += 0.012;
 
       /* gaze: eyes on the work, whatever the body is doing */
       const lw = sm('lw', ph === 'cold' ? 0.4 : 0.95, 4, dt);
@@ -304,12 +359,18 @@ export default function ForgeScene3D({
       else if (accepted && t > 3.6) LOOK.set(wx + Math.cos(wAng) * 0.3, wy + Math.sin(wAng) * 0.3, wz);
       else if (accepted && t > 1.6) LOOK.set(QUENCH_X + 0.3, 0.75, 0.1);
       else LOOK.set(IMPACT.x - 0.12, 0.99, IMPACT.z);
+      if (fzS > 0.001 || iS > 0.001) {
+        const mid = tmpA.set(wx, wy, wz).addScaledVector(DV, wLm0 * 0.5);
+        const fire = tmpB.set(FORGE_TIP.x + 0.1, FORGE_TIP.y + 0.04, FORGE_TIP.z + 0.1);
+        LOOK.lerp(fire, fzS * (1 - pull)).lerp(mid, Math.max(iS * 0.9, fzS * pull * 0.85));
+      }
+      if (pullB > 0) LOOK.lerp(tmpA.set(bx + 0.5, 1.55, 3.2), pullB * 0.75);                                             // steam: turns his face away
       st.look3.lerp(LOOK, 1 - Math.exp(-9 * dt));
 
       /* eyes / blink */
       st.blink -= dt; if (st.blink < 0) { st.blinkT = 0.13; st.blink = 2.4 + Math.random() * 3.2; }
       st.blinkT -= dt;
-      const blinkV = st.blinkT > 0 ? 1 : 0;
+      const blinkV = st.blinkT > 0 || pullB > 0.35 ? 1 : 0;
       const lookTarget = ph === 'cold' ? 0.0 : 1;
       st.look.x = approach(st.look.x, lookTarget, dt, 6);
 
@@ -340,28 +401,25 @@ export default function ForgeScene3D({
       const tg = smith.tongs, tk = sm('tongsOp', tongsOp, 12, dt);
       for (const m of [tg.a, tg.b, tg.jawA, tg.jawB]) m.visible = tk > 0.05;
       if (tk > 0.05) {
-        const j = tmpA.set(wx + 0.03, wy + 0.012, wz), g = out.gripL;
+        const j = JAW, g = out.gripL;
         const rein = tmpD.subVectors(g, j).normalize().multiplyScalar(0.1).add(g);      // reins stick out past the fist
-        for (const [m, off] of [[tg.a, 0.012], [tg.b, -0.012]]) {
-          const a0 = tmpB.copy(rein); a0.z += off; const c = tmpC.set(j.x, j.y + (off > 0 ? 0.014 : -0.014) * 0.5, j.z + off * 0.3);
+        for (const [m, off] of [[tg.a, 0.012], [tg.b, -0.012]]) {      // the bars follow the steel's own axes, so they work in any pose
+          const a0 = tmpB.copy(rein).addScaledVector(SV, off), c = tmpC.copy(j).addScaledVector(UPW, (off > 0 ? 0.007 : -0.007)).addScaledVector(SV, off * 0.3);
           m.position.copy(a0).add(c).multiplyScalar(0.5); const d = tmpV2.subVectors(c, a0); const l = d.length(); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(UPV, d.divideScalar(l || 1));
         }
-        tg.jawA.position.set(j.x + 0.005, j.y + 0.03, j.z + 0.006); tg.jawB.position.set(j.x + 0.005, j.y - 0.012, j.z - 0.006);
-        tg.jawA.scale.setScalar(tk); tg.jawB.scale.setScalar(tk);
+        for (const [m, uy, sz] of [[tg.jawA, 0.03, 0.006], [tg.jawB, -0.012, -0.006]]) { m.position.copy(j).addScaledVector(DV, 0.005).addScaledVector(UPW, uy).addScaledVector(SV, sz); m.quaternion.copy(wq); m.scale.setScalar(tk); }
       }
 
       /* weapon */
-      weaponHolder.position.set(wx, wy + (wHeat < 0.01 && ph === 'cold' ? 0 : 0), wz);
-      weaponHolder.rotation.z = wAng;
       const sqy = 1 - st.squash * 0.16; weaponHolder.scale.set(1 + st.squash * 0.04, sqy, 1 + st.squash * 0.04);
       heatRGB(wHeat, heatCol);
       blade.update({ L: wL, s: ws, curve: wc, h: Wp.h, heat: wHeat, hamon: hamonOp, fitting: handleOp, glowColor: heatCol });
       const wLm = wL * KPX;
-      const cxw = wx + Math.cos(wAng) * wLm * 0.5, cyw = wy + Math.sin(wAng) * wLm * 0.5;
-      steelLight.position.set(cxw, cyw + 0.12, wz + 0.25);
+      const cxw = wx + DV.x * wLm * 0.5, cyw = wy + DV.y * wLm * 0.5, czw = wz + DV.z * wLm * 0.5;
+      steelLight.position.set(cxw, cyw + 0.12, czw + 0.25);
       steelLight.color.copy(heatCol);
       steelLight.intensity = Math.pow(clamp((wHeat - 0.12) / 0.88), 1.4) * 2.6 * (accepted ? 1 - fin : 1) * (0.9 + 0.1 * Math.sin(st.time * 23));
-      bladeGlow.position.set(cxw, cyw, wz + 0.05); bladeGlow.material.color.copy(heatCol).multiplyScalar(1.4);
+      bladeGlow.position.set(cxw, cyw, czw + 0.05); bladeGlow.material.color.copy(heatCol).multiplyScalar(1.4);
       bladeGlow.scale.set(wLm * 1.25 + 0.25, 0.3, 1); bladeGlow.material.opacity = wHeat > 0.2 ? Math.min(0.4, wHeat * 0.4) : 0;
       if (glint >= 0 && blade.group) { /* hamon glint = brief env flash on the polished steel */ blade.bodyMat.emissive.setRGB(0.5, 0.55, 0.65); blade.bodyMat.emissiveIntensity = glint < 1 ? 0.6 * Math.sin(Math.PI * glint) : 0; }
 
@@ -456,6 +514,7 @@ export default function ForgeScene3D({
       const bxPct = clamp((tmpA.x * 0.5 + 0.5) * 100 - 8, 26, 66);
       if (Math.abs(bxPct - st.bx) > 0.4) { st.bx = bxPct; root.style.setProperty('--bx', `${bxPct.toFixed(1)}%`); }
 
+      if (window.__FORGE_DEBUG) { window.__forgeSmith = smith; window.__forgeState = st; const c = window.__forgeCam; if (c) { camera.position.set(c.p[0], c.p[1], c.p[2]); camera.fov = c.fov || 34; camera.updateProjectionMatrix(); camera.lookAt(c.t[0], c.t[1], c.t[2]); camera.updateMatrixWorld(); } }
       /* render + quality governor */
       if (window.__FORGE_DEBUG) { renderer.info.autoReset = false; renderer.info.reset(); }
       if (composer && Q.bloom) composer.render(); else renderer.render(scene, camera);
@@ -481,10 +540,8 @@ export default function ForgeScene3D({
       world.dispose(); smith.dispose(); blade && blade.dispose();
       scene.traverse(o => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.map && m.map.dispose(); m.dispose(); }); } });
       envTex.dispose(); pmrem.dispose(); composer && composer.dispose(); renderer.dispose();
-      // In React StrictMode the effect mounts twice on the same <canvas>. Forcing context
-      // loss here would leave the second mount with a dead WebGL context (three throws
-      // "Cannot read properties of null (reading 'precision')") and silently fall back to SVG.
-      // Only force loss on a real unmount, when the canvas is no longer in the document.
+      /* React StrictMode (dev) mounts → unmounts → remounts the effect on the SAME canvas: killing the context here would hand the
+         second mount a dead GL context ("Cannot read properties of null (reading 'precision')"). Only release it on a real unmount. */
       if (!canvas.isConnected && renderer.forceContextLoss) renderer.forceContextLoss();
     };
   }, []);
@@ -505,6 +562,8 @@ export default function ForgeScene3D({
 /* ── small helpers ── */
 const UPV = new THREE.Vector3(0, 1, 0);
 const FWD = new THREE.Vector3(), RIGHT = new THREE.Vector3(), AXIS = new THREE.Vector3(), DIRV = new THREE.Vector3(), LOOK = new THREE.Vector3(), MAT = new THREE.Matrix4();
+const DF = new THREE.Vector3(), DV = new THREE.Vector3(), SV = new THREE.Vector3(), UPW = new THREE.Vector3(), JAW = new THREE.Vector3();
+const stepTo = (a, b, d) => (a < b ? Math.min(b, a + d) : Math.max(b, a - d));
 const CH = { arm: 0, wrist: 0, sh: 0, chest: 0, hip: 0, pop: 0 };
 const tmpD = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();

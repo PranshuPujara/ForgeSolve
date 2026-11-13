@@ -55,7 +55,7 @@ export function createSmith(T) {
   const R = rng(17);
   /* ── materials ── */
   const skinBump = grainTexture({ size: 128, amp: 60, seed: 4, repeat: [3, 3] });
-  const skin = new THREE.MeshPhysicalMaterial({ color: new THREE.Color('#c28b66'), roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.45, bumpMap: skinBump, bumpScale: 0.35, sheen: 0.4, sheenColor: new THREE.Color('#ff9a62'), sheenRoughness: 0.6 });
+  const skin = new THREE.MeshPhysicalMaterial({ color: new THREE.Color('#c28b66'), roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.45, bumpMap: skinBump, bumpScale: 0.35, sheen: 0.22, sheenColor: new THREE.Color('#ff9a62'), sheenRoughness: 0.6 });
   const skinDark = skin.clone(); skinDark.color = new THREE.Color('#a8714f');
   const cloth = new THREE.MeshStandardMaterial({ map: weaveTexture({ a: '#252f4a', b: '#1e2840', repeat: [3, 3] }), roughness: 0.94 });
   const clothLight = new THREE.MeshStandardMaterial({ map: weaveTexture({ a: '#cfc6b1', b: '#c1b7a0', seed: 8, repeat: [4, 4] }), roughness: 0.95 });
@@ -181,21 +181,38 @@ export function createSmith(T) {
   /* ── limbs (world space) ── */
   const ARM = { l1: 0.335, l2: 0.28 };        // shoulder→elbow, elbow→wrist (the fist centre sits GRIP further on)
   const GRIP = 0.08;
-  /** A fist wrapped round a pole. Local frame: origin = grip centre, +y = pole axis, +x = towards the wrist.
-      Four finger rings (torus arcs, open on the palm side), a thumb ring over the index finger, a palm block on the wrist side. */
+  /** A fist wrapped round a pole. Local frame: origin = grip centre, +y = pole axis, +x = towards the wrist, z = x × y.
+      Palm = two overlapping ellipsoids (broad at the knuckles, narrow at the wrist); each finger = a tapered tube that
+      loops round the pole and tucks back into the palm; the thumb folds over the index finger. */
+  const taperedArc = (pts, r0, r1, mat, parent) => {
+    const curve = new THREE.CatmullRomCurve3(pts), TS = 18, RS = 9;
+    const g = new THREE.TubeGeometry(curve, TS, 1, RS, false), pos = g.attributes.position;
+    for (let i = 0; i <= TS; i++) {
+      const c = curve.getPointAt(i / TS), u = i / TS, r = r0 + (r1 - r0) * Math.pow(u, 0.8) * (1 - 0.12 * Math.sin(u * Math.PI * 3));
+      for (let j = 0; j <= RS; j++) { const k = i * (RS + 1) + j; pos.setXYZ(k, c.x + (pos.getX(k) - c.x) * r, c.y + (pos.getY(k) - c.y) * r, c.z + (pos.getZ(k) - c.z) * r); }
+    }
+    g.computeVertexNormals();
+    const m = mesh(g, mat, parent);
+    const tip = mesh(new THREE.SphereGeometry(r1, 10, 8), mat, parent); tip.position.copy(pts[pts.length - 1]);
+    const root = mesh(new THREE.SphereGeometry(r0 * 1.08, 10, 8), mat, parent); root.position.copy(pts[0]);
+    return m;
+  };
   const mkFist = (poleR) => {
     const f = new THREE.Group();
-    const R = poleR + 0.0105, gap = 1.15;
-    const ring = (y, tube, arc, start, rad = R, mat = skin) => {
-      const holder = new THREE.Group(); holder.rotation.y = -start; holder.position.y = y; f.add(holder);
-      const m = mesh(new THREE.TorusGeometry(rad, tube, 9, 20, arc), mat, holder); m.rotation.x = Math.PI / 2;
-      for (const a of [0, arc]) { const c = mesh(new THREE.SphereGeometry(tube, 10, 8), mat, m); c.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0); }   // close the open ends
-      return m;
-    };
-    [[0.034, 0.0118], [0.0115, 0.0124], [-0.0105, 0.0120], [-0.031, 0.0104]].forEach(([y, r], i) => ring(y, r, Math.PI * 2 - gap, gap / 2, R + (i === 3 ? -0.002 : 0)));
-    ring(0.047, 0.0128, 1.9, 1.5, R + 0.004);                                    // thumb, folded over the index finger
-    const palm = mesh(new RoundedBoxGeometry(0.06, 0.088, 0.072, 3, 0.022), skin, f); palm.position.set(0.045, 0, 0);
-    const heel = mesh(new THREE.SphereGeometry(0.03, 14, 10), skinDark, f); heel.position.set(0.062, -0.004, 0.012); heel.scale.set(0.8, 1.1, 0.9);
+    const R = poleR + 0.0105, gap = 1.1, A0 = gap / 2, A1 = Math.PI * 2 - gap / 2;
+    // palm: broad knuckle block + narrower heel, slightly domed on the back
+    const palm = mesh(new THREE.SphereGeometry(0.5, 22, 16), skin, f); palm.scale.set(0.062, 0.096, 0.07); palm.position.set(0.046, 0, -0.002);
+    const heel = mesh(new THREE.SphereGeometry(0.5, 18, 12), skin, f); heel.scale.set(0.05, 0.074, 0.058); heel.position.set(0.078, -0.002, -0.001);
+    const thenar = mesh(new THREE.SphereGeometry(0.5, 16, 12), skinDark, f); thenar.scale.set(0.034, 0.04, 0.028); thenar.position.set(0.05, 0.036, 0.024);   // thumb muscle
+    // fingers: index (top) … little finger (bottom): [y, base radius, tip radius, arc end]
+    [[0.034, 0.0125, 0.0098, A1 - 0.05], [0.0115, 0.0128, 0.0100, A1], [-0.0105, 0.0122, 0.0095, A1], [-0.031, 0.0108, 0.0082, A1 - 0.12]].forEach(([y, r0, r1, end], i) => {
+      const pts = []; const n = 9;
+      for (let k = 0; k <= n; k++) { const a = A0 + (end - A0) * (k / n); const rr = R + 0.0012 * Math.sin((k / n) * Math.PI); pts.push(V(Math.cos(a) * rr, y - 0.0016 * (k / n) * (i < 2 ? 1 : -1), Math.sin(a) * rr)); }
+      taperedArc(pts, r0, r1, skin, f);
+      const kn = mesh(new THREE.SphereGeometry(r0 * 1.12, 10, 8), skinDark, f); kn.position.set(Math.cos(A0 - 0.12) * (R + 0.003), y, Math.sin(A0 - 0.12) * (R + 0.003)); // knuckle
+    });
+    // thumb: starts on the palm, crosses the index finger and ends on the far side of the pole
+    taperedArc([V(0.046, 0.05, 0.028), V(0.02, 0.054, 0.04), V(-0.012, 0.05, 0.036), V(-R - 0.003, 0.046, 0.012), V(-R, 0.044, -0.014)], 0.0145, 0.0112, skin, f);
     return f;
   };
   const mkArm = (poleR = 0.02) => {
@@ -208,7 +225,8 @@ export function createSmith(T) {
     const elbow = mesh(new THREE.SphereGeometry(0.049, 18, 14), skin, g);
     // hand: a fist around the pole + a short "back of the hand" bridge so any wrist angle stays connected
     const fist = mkFist(poleR); g.add(fist);
-    const back = mesh(limbGeo(0.06, 0.034, 0.041, { steps: 4, seg: 14 }), skin, g); back.userData.len = 0.06;
+    const backGeo = new THREE.SphereGeometry(0.04, 18, 12); backGeo.translate(0, 0.04, 0);
+    const back = mesh(backGeo, skin, g); back.userData.len = 0.08;
     return { g, up, fore, delt, elbow, fist, back };
   };
   const armR = mkArm(0.02), armL = mkArm(0.0125);
@@ -252,7 +270,7 @@ export function createSmith(T) {
     _fz.crossVectors(_fx, y);
     _mat.makeBasis(_fx, y, _fz); arm.fist.quaternion.setFromRotationMatrix(_mat); arm.fist.position.copy(gripOut);
     _pm.copy(gripOut).addScaledVector(_fx, 0.045);                         // palm centre
-    placeLimb(arm.back, io.end, _pm, 0.06);
+    placeLimb(arm.back, io.end, _pm, 0.08);
   }
 
   /**
