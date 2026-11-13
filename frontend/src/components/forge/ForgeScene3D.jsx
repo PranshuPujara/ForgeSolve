@@ -30,10 +30,15 @@ import './scene.css';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BASE = { x: 0.18, z: -0.12 };
 /* at the furnace: the steel enters the mouth along FORGE_D (yaw about +y, blade axis = local +x); the tip rests in the coals */
-const FORGE_TIP = V(-1.2, 0.57, -0.74), FORGE_YAW = 135 * (Math.PI / 180), FORGE_BODY_YAW = -98 * (Math.PI / 180);
+const FORGE_TIP = V(-1.15, 0.57, -0.66), FORGE_YAW = 120 * (Math.PI / 180), FORGE_BODY_YAW = -100 * (Math.PI / 180);
+const FORGE_HOLD = 0.5, FORGE_HAND_Y = 1.05;              // tongs hand sits this far behind the jaw / this high, so the body stays well clear of the brick
+/* the furnace block (world.js: group at (-1.05, 0, -0.92), 1.5 × 1.0); a body circle is never allowed inside it plus this margin */
+const FURN = { x0: -1.8, x1: -0.3, z0: -1.42, z1: -0.42, margin: 0.3 };
 const BILLET = V(0.74, 0.962, -0.02);
 const IMPACT = V(LAYOUT.anvil.x, 0.985, LAYOUT.anvil.z);
 const QUENCH_X = 1.98;
+/* where he stands to quench: side-on to the camera, facing along the trough so the tongs arm reaches FORWARD past his chest (not behind his back) */
+const QUENCH_STAND = { x: 1.26, z: 0.24, yaw: 80 };
 const CAM = { x: 0.85, y: 1.5, z: 4.5, ty: 1.1 };
 const N_SPARK = 44, N_STEAM = 20, N_PETAL = 26;
 const DEG = Math.PI / 180;
@@ -267,23 +272,32 @@ export default function ForgeScene3D({
       if (dO.pull > 0.5 && st.wasPull <= 0.5 && !reduce) for (let i = 0; i < 9; i++) spawnSpark(FORGE_TIP.x + (Math.random() - 0.5) * 0.4, 0.62, FORGE_TIP.z + 0.25 + Math.random() * 0.2, (Math.random() - 0.3) * 0.9, 0.7 + Math.random() * 1.1, (Math.random() - 0.2) * 0.7, 0.5 + Math.random() * 0.4, (Math.random() * 2) | 0);
       st.wasPull = dO.pull;
       const pull = dO.pull, rollK = Math.sin(st.time * 0.9) * 0.35 * (1 - pull);
-      const dF = DF.set(Math.cos(FORGE_YAW), 0, -Math.sin(FORGE_YAW));
+      // the steel points down into the hearth: pitch chosen so the tongs hand ends up at FORGE_HAND_Y (shoulder-friendly), whatever the length
+      const sinA = clamp((FORGE_HAND_Y - 0.10 - FORGE_TIP.y) / (wLm0 + FORGE_HOLD), 0.05, 0.55), cosA = Math.sqrt(1 - sinA * sinA);
+      const dF = DF.set(cosA * Math.cos(FORGE_YAW), -sinA, -cosA * Math.sin(FORGE_YAW));
       const shuffle = reduce ? 0 : Math.sin(st.time * 1.7) * 0.018 * (1 - pull);
-      const pF = V(FORGE_TIP.x - dF.x * (wLm0 - shuffle - 0.34 * pull), FORGE_TIP.y - dF.y * wLm0 + 0.07 * pull, FORGE_TIP.z - dF.z * (wLm0 - shuffle - 0.34 * pull));
+      const back = wLm0 - shuffle + 0.34 * pull;                                  // distance butt ← tip; a colour check draws the steel OUT (longer), never deeper
+      const pF = V(FORGE_TIP.x - dF.x * back, FORGE_TIP.y - dF.y * back + 0.05 * pull, FORGE_TIP.z - dF.z * back);
       const syF = Math.sin(FORGE_BODY_YAW), cyF = Math.cos(FORGE_BODY_YAW);
-      const hF = tmpC.set(pF.x + dF.x * 0.03 - dF.x * 0.30, pF.y + 0.11, pF.z + dF.z * 0.03 - dF.z * 0.30);            // tongs hand at the forge
-      const stand = { x: hF.x - syF * 0.40 - cyF * 0.12, z: hF.z - cyF * 0.40 + syF * 0.12 };                           // body derived from it
-
+      const hx = pF.x - dF.x * (FORGE_HOLD - 0.03), hz = pF.z - dF.z * (FORGE_HOLD - 0.03);                              // tongs hand at the forge
+      const stand = { x: hx - syF * 0.38 - cyF * 0.12, z: hz - cyF * 0.38 + syF * 0.12 };                               // body derived from it (steps back with the steel)
       /* body placement */
-      const bx = accepted && t >= 0 ? (t < 3.6 ? lerp(BASE.x, 1.38, walk) : lerp(1.38, 1.0, ss((t - 3.6) / 1.2))) : lerp(BASE.x, stand.x, fzS);
-      const bz = accepted && t >= 0 ? lerp(BASE.z, 0.46, ss(walk * 2)) + 0.1 * ss((t - 3.6) / 1.2) : lerp(BASE.z, stand.z, fzS);
+      let bx = accepted && t >= 0 ? (t < 3.6 ? lerp(BASE.x, QUENCH_STAND.x, walk) : lerp(QUENCH_STAND.x, 1.0, ss((t - 3.6) / 1.2))) : lerp(BASE.x, stand.x, fzS);
+      let bz = accepted && t >= 0 ? lerp(BASE.z, QUENCH_STAND.z, ss(walk * 2)) + (0.56 - QUENCH_STAND.z) * ss((t - 3.6) / 1.2) : lerp(BASE.z, stand.z, fzS);
+      { // safety net: he can never stand inside (or brush) the furnace block, whatever the geometry above says
+        const m = FURN.margin;
+        if (bx > FURN.x0 - m && bx < FURN.x1 + m && bz < FURN.z1 + m) {
+          const dz = FURN.z1 + m - bz, dxR = FURN.x1 + m - bx, dxL = bx - (FURN.x0 - m);
+          if (dz <= dxR && dz <= dxL) bz += dz; else if (dxR < dxL) bx += dxR; else bx -= dxL;
+        }
+      }
       const mvx = bx - st.prevX, mvz = bz - st.prevZ, mv = Math.hypot(mvx, mvz);
       const walkV = mv / Math.max(dt, 1e-3); st.stride += mv * 5.2; st.prevX = bx; st.prevZ = bz;
       if (mv > 1e-4) st.wdir = approach(st.wdir, Math.sign(mvx) || st.wdir, dt, 12);
       const walking = walkV > 0.12, walkAmt = clamp(walkV / 0.5);
       const wA = sm('walkA', walking ? 1 : 0, 6, dt);
       const breathe = reduce ? 0 : Math.sin(st.time * 2);
-      const yaw = lerp(lerp(BASE_YAW, FORGE_BODY_YAW, fzS), 24 * DEG, fin) + wA * 0.45 * st.wdir - fl * 0.25;
+      const yaw = lerp(lerp(lerp(BASE_YAW, QUENCH_STAND.yaw * DEG, walk), FORGE_BODY_YAW, fzS), 24 * DEG, fin) + wA * 0.45 * st.wdir - fl * 0.25;
       const sS = Math.sin(st.stride) * wA, cS = Math.cos(st.stride) * wA;
       const rec = reduce ? 0 : st.rec.x;
       const idleSway = reduce ? 0 : Math.sin(st.time * 0.7) * (1 - hamW) * (1 - wA);
@@ -326,14 +340,17 @@ export default function ForgeScene3D({
         wx = lerp(wx, pI.x, iS); wy = lerp(wy, pI.y, iS); wz = lerp(wz, pI.z, iS); wYaw = lerp(wYaw, -0.34, iS); wAng = lerp(wAng, 0.14, iS); wRoll = dO.roll;
       }
       if (fzS > 0.001) {
-        wx = lerp(wx, pF.x, fzS); wy = lerp(wy, pF.y, fzS) + 0.16 * Math.sin(Math.PI * fzS); wz = lerp(wz, pF.z, fzS);
-        wYaw = lerp(wYaw, FORGE_YAW, fzS); wAng = lerp(wAng, -0.02, fzS); wRoll = lerp(wRoll, rollK, fzS);
+        // two stages so the steel never sweeps through the brick: it is drawn straight out of (or pushed straight into) the mouth along its own axis
+        // (ra), and only once it is clear does it swing round towards the anvil (rb).
+        const ra = ss(clamp((1 - fzS) / 0.4)), rb = ss(clamp((0.6 - fzS) / 0.6)), R = wLm0 + 0.12, fw = 1 - rb;
+        wx = lerp(wx, pF.x - dF.x * R * ra, fw); wy = lerp(wy, pF.y - dF.y * R * ra, fw) + 0.16 * Math.sin(Math.PI * rb) * fzS; wz = lerp(wz, pF.z - dF.z * R * ra, fw);
+        wYaw = lerp(wYaw, FORGE_YAW, fw); wAng = lerp(wAng, -Math.asin(sinA), fw); wRoll = lerp(wRoll, rollK, fw * fzS);
       }
       weaponHolder.rotation.set(wRoll, wYaw, wAng);
       let wq = weaponHolder.quaternion;
       DV.set(1, 0, 0).applyQuaternion(wq); SV.set(0, 0, 1).applyQuaternion(wq);
       const jaw0 = tmpA.set(wx, wy, wz).addScaledVector(DV, 0.03); jaw0.y += 0.012;
-      const tongHand = tmpB.copy(jaw0).addScaledVector(DV, -0.30).addScaledVector(SV, 0.07); tongHand.y += 0.10 + st.tk.x * 0.012;
+      const tongHand = tmpB.copy(jaw0).addScaledVector(DV, -lerp(0.30, FORGE_HOLD, fzS)).addScaledVector(SV, 0.07); tongHand.y += 0.10 + st.tk.x * 0.012;
       const lHang = sm('lhang', ph === 'cold' ? 1 : 0, 7, dt);
       handL.pos.copy(tongHand); handL.dir.subVectors(jaw0, tongHand).normalize();
       if (lHang > 0.001) {
@@ -454,8 +471,10 @@ export default function ForgeScene3D({
       if (accepted && t > 2.0 && !st.hissed) { st.hissed = true; st.ripT = 0; audio && audio.hiss(); }
       if (accepted && t > 2.0 && t < 3.9 && !reduce) {
         st.smAcc += dt * 40;
-        while (st.smAcc >= 1) { st.smAcc -= 1; const s = st.stm.find(q => !q.on); if (!s) break;
-          Object.assign(s, { on: true, x: QUENCH_X + 0.05 + Math.random() * (Wp.L * KPX - 0.1), y: LAYOUT.troughSurface + 0.04, z: 0.1 + (Math.random() - 0.5) * 0.25, vx: (Math.random() - 0.5) * 0.15, vy: 0.2 + Math.random() * 0.25, life: 1.3 + Math.random() * 0.8, max: 2.1, r: 0.09 + Math.random() * 0.07 }); }
+        while (st.smAcc >= 1) {
+          st.smAcc -= 1; const s = st.stm.find(q => !q.on); if (!s) break;
+          Object.assign(s, { on: true, x: QUENCH_X + 0.05 + Math.random() * (Wp.L * KPX - 0.1), y: LAYOUT.troughSurface + 0.04, z: 0.1 + (Math.random() - 0.5) * 0.25, vx: (Math.random() - 0.5) * 0.15, vy: 0.2 + Math.random() * 0.25, life: 1.3 + Math.random() * 0.8, max: 2.1, r: 0.09 + Math.random() * 0.07 });
+        }
       }
       st.ripple = accepted && t > 2.0 && t < 3.9 ? 1 : 0;
       st.stm.forEach((s, i) => {
@@ -482,8 +501,10 @@ export default function ForgeScene3D({
       }
       if (accepted && !reduce && t > 4.7 && t < 9 && grade !== 'rough') {
         st.ptAcc += dt * (grade === 'masterwork' ? 12 : 7);
-        while (st.ptAcc >= 1) { st.ptAcc -= 1; const s = st.pt.find(q => !q.on); if (!s) break;
-          Object.assign(s, { on: true, x: -1.2 + Math.random() * 4.6, y: 2.6, z: -0.3 + Math.random() * 1.6, vy: 0.4 + Math.random() * 0.4, ph: Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4, life: 8 }); }
+        while (st.ptAcc >= 1) {
+          st.ptAcc -= 1; const s = st.pt.find(q => !q.on); if (!s) break;
+          Object.assign(s, { on: true, x: -1.2 + Math.random() * 4.6, y: 2.6, z: -0.3 + Math.random() * 1.6, vy: 0.4 + Math.random() * 0.4, ph: Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 4, life: 8 });
+        }
       }
       st.pt.forEach((s, i) => {
         const el = petalSprites[i];
