@@ -129,4 +129,42 @@ t('swing: a tap travels less than a full stroke and every 4th stroke is a tap', 
   assert.deepEqual(kinds, [false, false, false, true, false, false, false, true]);
 });
 
+const DR = await import('./three/director.js');
+const run = (d, secs, inp, dt = 1 / 60) => { const seen = []; for (let t = 0; t < secs; t += dt) { const o = DR.stepDirector(d, dt, typeof inp === 'function' ? inp(t) : inp); if (seen[seen.length - 1] !== d.mode) seen.push(d.mode); void o; } return seen; };
+
+t('director: heating = at the furnace, feeding the fire, with a colour check now and then', () => {
+  const d = DR.createDirector(); const seen = run(d, 16, { phase: 'heating', heat: 0.5 });
+  assert.deepEqual(seen.slice(0, 5), ['toForge', 'stay', 'look', 'stay', 'look']);
+  assert.equal(d.out.fzT, 1); assert.equal(d.out.canHammer, false);
+});
+
+t('director: a dull billet goes back to the fire, is soaked, checked and carried back before hammering resumes', () => {
+  const d = DR.createDirector(); let heat = 0.9, hits = 0;
+  const seen = run(d, 40, t => { const imp = d.mode === 'work' && Math.floor(t / 0.66) !== Math.floor((t - 1 / 60) / 0.66); if (imp) { hits++; heat -= 0.2; } if (d.mode === 'soak') heat = 0.95; return { phase: 'forging', heat, impact: imp }; });
+  const i = seen.indexOf('toForge'); assert.ok(i >= 0, seen.join());
+  assert.deepEqual(seen.slice(i, i + 5), ['toForge', 'soak', 'check', 'toAnvil', 'work']);
+});
+
+t('director: every ~5 blows the smith looks at the work (and not while it is too cold)', () => {
+  const d = DR.createDirector(); let n = 0;
+  const seen = run(d, 20, t => { const imp = d.mode === 'work' && Math.floor(t / 0.5) !== Math.floor((t - 1 / 60) / 0.5); if (imp) n++; return { phase: 'forging', heat: 0.9, impact: imp }; });
+  assert.ok(seen.includes('inspect')); const i = seen.indexOf('inspect'); assert.equal(seen[i + 1], 'work');
+  const e = DR.createDirector(); assert.ok(!run(e, 20, t => ({ phase: 'forging', heat: 0.58, impact: e.mode === 'work' && Math.floor(t / 0.5) !== Math.floor((t - 1 / 60) / 0.5) })).includes('inspect'), 'too dull to inspect — it goes to the fire instead');
+});
+
+t('director: ready idles at the anvil, then lifts the steel to look at it', () => {
+  const d = DR.createDirector(); const seen = run(d, 12, { phase: 'ready', heat: 0.9 });
+  assert.deepEqual(seen.slice(0, 3), ['work', 'inspect', 'work']);
+});
+
+t('director: accepted pulls the smith back from wherever he is; outputs stay bounded', () => {
+  for (const start of ['heating', 'forging']) {
+    const d = DR.createDirector(); run(d, 3.5, { phase: start, heat: start === 'heating' ? 0.5 : 0.3, impact: start === 'forging' });
+    const seen = run(d, 4, { phase: 'accepted', heat: 0.9 });
+    assert.ok(seen[seen.length - 1] === 'work' && !seen.includes('soak'), start + ': ' + seen.join());
+  }
+  const d = DR.createDirector();
+  for (let i = 0; i < 4000; i++) { const o = DR.stepDirector(d, 1 / 60, { phase: ['ready', 'forging', 'heating'][((i / 700) | 0) % 3], heat: 0.8, impact: i % 40 === 0 }); assert.ok(o.inspT >= 0 && o.inspT <= 1 && o.pull >= 0 && o.pull <= 1 && Math.abs(o.roll) <= 1.21); }
+});
+
 console.log(`\nALL ${n} FORGE UNIT TESTS PASSED`);
