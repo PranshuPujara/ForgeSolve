@@ -22,7 +22,7 @@ function pref() { try { return localStorage.getItem('fs_forge_gfx'); } catch { r
 class Boundary extends Component {
   constructor(p) { super(p); this.state = { bad: false }; }
   static getDerivedStateFromError() { return { bad: true }; }
-  componentDidCatch(e) { console.error('[ForgeScene] 3D renderer crashed, falling back to SVG:', e); this.props.onError && this.props.onError(e); }
+  componentDidCatch(e) { console.error('[ForgeScene] 3D renderer crashed — falling back to the SVG scene.', e); this.props.onError && this.props.onError(e); }
   render() { return this.state.bad ? null : this.props.children; }
 }
 
