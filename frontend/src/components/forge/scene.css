@@ -26,3 +26,8 @@
 .fs-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fs-shimmer path{animation:fsShimmer 1.8s ease-in-out infinite}
 @keyframes fsShimmer{0%{transform:translateY(4px);opacity:0}30%{opacity:.8}100%{transform:translateY(-16px);opacity:0}}
+
+/* 3D scene: cinematic vignette + canvas fit */
+.fs-3d canvas{position:absolute;inset:0;width:100%;height:100%}
+.fs-3d::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(120% 95% at 50% 55%,transparent 55%,color-mix(in srgb,var(--bg) 70%,transparent) 100%)}

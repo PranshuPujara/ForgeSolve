@@ -98,4 +98,35 @@ t('approach is frame-rate independent', () => {
   assert.ok(Math.abs(a - b) < 1e-9);
 });
 
+const SW = await import('./three/swing.js');
+
+t('swing: periodic, continuous, hits the steel exactly once per stroke', () => {
+  assert.ok(Math.abs(SW.armB(0) - SW.armB(1)) < 1e-9, 'periodic');
+  assert.ok(Math.abs(SW.armB(SW.U_IMP) - 1) < 1e-9, 'contact is b = 1');
+  let max = 0, over = 0;
+  for (let i = 0; i < 4000; i++) { const a = SW.armB(i / 4000), b = SW.armB((i + 1) / 4000); max = Math.max(max, Math.abs(b - a)); if (a > 0.999) over++; }
+  assert.ok(max < 0.02, 'no teleporting between samples: ' + max);
+  assert.ok(over < 12, 'the arm is at the steel only briefly');
+  for (let i = 0; i <= 200; i++) { const v = SW.armB(i / 200); assert.ok(v <= 1 + 1e-9 && v >= SW.B_MIN - 1e-9, 'bounded'); }
+});
+
+t('swing: accelerates into the hit, decelerates into the top (asymmetric stroke)', () => {
+  const v = u => Math.abs(SW.armB(u + 1e-4) - SW.armB(u - 1e-4)) / 2e-4;
+  assert.ok(v(SW.U_IMP - 0.01) > 4 * v(SW.TOP + 0.03), 'peak speed is at the hit');
+  assert.ok(v(SW.U_IMP + 0.01) > 3 * v(SW.TOP - 0.03 + 1), 'the lift leaves fast and arrives slowly');
+});
+
+t('swing: kinetic chain order — hips lead chest lead shoulder lead arm; the wrist snaps last', () => {
+  const rise = f => { for (let i = 0; i <= 1000; i++) { const u = SW.TOP + (SW.U_IMP - SW.TOP) * i / 1000; if (f(u) >= 0.5) return u; } return 9; };
+  const tHip = rise(u => SW.swing(u).hip), tChest = rise(u => SW.swing(u).chest), tSh = rise(u => SW.swing(u).sh), tArm = rise(u => SW.swing(u).arm), tWr = rise(u => SW.swing(u).wrist);
+  assert.ok(tHip < tChest && tChest < tSh && tSh < tArm && tArm < tWr, [tHip, tChest, tSh, tArm, tWr].map(x => x.toFixed(3)).join(' < '));
+});
+
+t('swing: a tap travels less than a full stroke and every 4th stroke is a tap', () => {
+  assert.ok(SW.swing(SW.TOP, 0.5).arm > SW.swing(SW.TOP, 1).arm + 0.4, 'tap starts nearer the steel');
+  assert.ok(Math.abs(SW.swing(SW.U_IMP, 0.5).arm - 1) < 1e-9);
+  const kinds = [0, 1, 2, 3, 4, 5, 6, 7].map(k => SW.strokeProfile(k, () => 0.5).tap);
+  assert.deepEqual(kinds, [false, false, false, true, false, false, false, true]);
+});
+
 console.log(`\nALL ${n} FORGE UNIT TESTS PASSED`);
