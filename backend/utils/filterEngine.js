@@ -23,6 +23,7 @@
 const filterProblems = ({
   problems = [],
   tags = [],
+  companies = [],
   minRating,
   maxRating,
   difficulty,
@@ -41,6 +42,14 @@ const filterProblems = ({
     const tagSet = new Set(tags.map(t => t.toLowerCase()));
     filtered = filtered.filter(p =>
       p.tags && p.tags.some(t => tagSet.has(t.toLowerCase()))
+    );
+  }
+
+  // 1b. Company OR filter (GFG) — problem must be tagged with at least ONE selected company
+  if (companies.length > 0) {
+    const companySet = new Set(companies.map(c => String(c).toLowerCase()));
+    filtered = filtered.filter(p =>
+      Array.isArray(p.companies) && p.companies.some(c => companySet.has(String(c).toLowerCase()))
     );
   }
 

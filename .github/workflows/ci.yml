@@ -55,6 +55,8 @@ jobs:
           CACHE_TTL_SECONDS: "60"
           LEETCODE_CACHE_TTL_SECONDS: "60"
           LEETCODE_USER_CACHE_TTL_SECONDS: "60"
+          GFG_USE_STATIC: "false"
+          GFG_API_BASE_URL: "http://localhost:19999"
 
   # ─────────────────────────────────────────────────────────────
   # JOB 2: Backend linting / structure checks
@@ -99,9 +101,11 @@ jobs:
             require('./utils/random');
             require('./services/leetcodeService');
             require('./services/codeforcesService');
+            require('./services/gfgService');
             require('./routes/problems');
             require('./routes/codeforces');
             require('./routes/leetcode');
+            require('./routes/gfg');
             require('./routes/health');
             require('./routes/solve');
             console.log('All modules resolved correctly.');
