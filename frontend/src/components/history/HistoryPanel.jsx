@@ -45,7 +45,7 @@ const buildUrl = (item) => {
     }
     if (platform === 'gfg') {
       const clean = id.replace(/^gfg-/, '');
-      return `https://www.geeksforgeeks.org/${clean}/`;
+      return `https://www.geeksforgeeks.org/problems/${clean}/1`;
     }
   }
   const parts = item.split('-');

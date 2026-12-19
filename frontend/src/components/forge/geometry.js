@@ -73,7 +73,7 @@ export const GRADES = {
 /** Minutes a typical solver needs. CF scales with rating; LC/GFG with difficulty. */
 export function expectedMinutes(problem) {
   if (problem?.rating) return clamp(10 + (problem.rating - 800) * 0.05, 10, 100);
-  return { easy: 15, medium: 30, hard: 50 }[problem?.difficulty] || 30;
+  return { basic: 8, easy: 15, medium: 30, hard: 50 }[problem?.difficulty] || 30;
 }
 
 export function weaponFor(problem) {
@@ -83,7 +83,7 @@ export function weaponFor(problem) {
     if (problem.rating >= 1300) return 'katana';
     return 'tanto';
   }
-  return { easy: 'tanto', medium: 'katana', hard: 'odachi' }[problem?.difficulty] || 'katana';
+  return { basic: 'tanto', easy: 'tanto', medium: 'katana', hard: 'odachi' }[problem?.difficulty] || 'katana';
 }
 
 /** Each failed submission ("failed strike") costs 10 % of the time budget; self-reported solves can't be Masterwork. */

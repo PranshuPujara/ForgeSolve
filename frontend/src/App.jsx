@@ -21,6 +21,12 @@ import { ForgeConsole } from './components/discover/ForgeConsole';
 import { ForgeStagePanel } from './components/discover/ForgeStagePanel';
 import { useForgeSession } from './hooks/useForgeSession';
 import { useArmory } from './hooks/useArmory';
+import { useGfgHandle } from './hooks/useGfgHandle';
+import { useGfgPotd } from './hooks/useGfgPotd';
+import { useGfgInsights } from './hooks/useGfgInsights';
+import { useGauntlet } from './hooks/useGauntlet';
+import { gfgApi } from './services/gfgApi';
+import { PotdHub, CompanyPicker, GfgInsightsPanel, GauntletPanel } from './components/gfg';
 
 /* ── Saved defaults ─────────────────────────────── */
 const saved = storage.get('filters', {});
@@ -154,12 +160,44 @@ export default function App() {
   const [lcShowOnlySolved, setLcShowOnlySolved] = useState(() => storage.get('lcShowOnlySolved', false));
   const userHandle = useUserHandle();
 
-  const { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear } = useProblemPicker();
+  const { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear, loadProblem } = useProblemPicker();
   const { ready, hasPlatform, hasDifficulty } = useReady(platform, minRating, maxRating, difficulty);
   const armory = useArmory();
+
+  const gfg = useGfgHandle();
+  const [gfgFilters, setGfgFilters] = useState({ excludeSolved: false, onlySolved: false });
+  const [gfgCompanies, setGfgCompanies] = useState([]);
+  const [gfgTargets, setGfgTargets] = useState(() => storage.get('gfg_targets', []));
+  const [gfgCompanyList, setGfgCompanyList] = useState([]);
+  useEffect(() => { storage.set('gfg_targets', gfgTargets); }, [gfgTargets]);
+  useEffect(() => {
+    gfgApi.companies(12).then(d => setGfgCompanyList(d?.companies || [])).catch(() => {});
+  }, []);
+  const toggleTarget = useCallback((c) => {
+    setGfgTargets(t => t.some(x => x.toLowerCase() === c.toLowerCase())
+      ? t.filter(x => x.toLowerCase() !== c.toLowerCase())
+      : [...t, c].slice(0, 6));
+  }, []);
+
+  const potd = useGfgPotd(gfg.isConnected ? gfg.handle : '');
+  const insights = useGfgInsights(gfg.isConnected ? gfg.handle : '', gfgTargets);
+  const gauntlet = useGauntlet({
+    handle: gfg.isConnected ? gfg.handle : '',
+    onSolved: (p, { seconds }) => {
+      if (p?.id) {
+        armory.add({
+          id: p.id, name: p.name, platform: 'gfg', url: p.url,
+          weapon: p.difficulty === 'basic' || p.difficulty === 'easy' ? 'tanto' : p.difficulty === 'hard' ? 'odachi' : 'katana',
+          grade: 'fine', seconds,
+        });
+      }
+    },
+  });
+
   const rawHandle =
     platform === 'leetcode' ? (userHandle.lcStatus === 'ok' ? userHandle.lcHandle : null)
     : platform === 'codeforces' ? (userHandle.status === 'ok' ? userHandle.handle : null)
+    : platform === 'gfg' ? (gfg.isConnected ? gfg.handle : null)
     : null;
   const forge = useForgeSession({
     problem,
@@ -235,7 +273,18 @@ export default function App() {
         ...(lcShowOnlySolved ? { showOnlyUserSolvedSlugs: Array.from(userHandle.lcSolvedSlugs) } : {}),
       }
       : {}),
-  }), [platform, tags, minRating, maxRating, difficulty, filterMode, friends, smartMode, userHandle, excludeSolved, showOnlySolved, lcExcludeSolved, lcShowOnlySolved]);
+    ...(platform === 'gfg'
+      ? {
+        companies: gfgCompanies,
+        ...(gfg.isConnected && gfg.solvedSlugs.size > 0
+          ? {
+            ...(gfgFilters.excludeSolved ? { excludeUserSolvedSlugs: Array.from(gfg.solvedSlugs) } : {}),
+            ...(gfgFilters.onlySolved ? { showOnlyUserSolvedSlugs: Array.from(gfg.solvedSlugs) } : {}),
+          }
+          : {}),
+      }
+      : {}),
+  }), [platform, tags, minRating, maxRating, difficulty, filterMode, friends, smartMode, userHandle, excludeSolved, showOnlySolved, lcExcludeSolved, lcShowOnlySolved, gfgCompanies, gfg.isConnected, gfg.solvedSlugs, gfgFilters]);
 
   const handlePick = useCallback(() => {
     if (ready) { setReattemptId(null); pick(buildPayload()); }
@@ -293,13 +342,33 @@ export default function App() {
   }, [changeDifficulty]);
   const excludeActive = platform === 'leetcode'
     ? lcExcludeSolved && userHandle.lcStatus === 'ok'
-    : excludeSolved && userHandle.status === 'ok';
+    : platform === 'gfg'
+      ? gfgFilters.excludeSolved && gfg.isConnected
+      : excludeSolved && userHandle.status === 'ok';
   const onlyActive = platform === 'leetcode'
     ? lcShowOnlySolved && userHandle.lcStatus === 'ok'
-    : showOnlySolved && userHandle.status === 'ok';
+    : platform === 'gfg'
+      ? gfgFilters.onlySolved && gfg.isConnected
+      : showOnlySolved && userHandle.status === 'ok';
   const activeHandle = platform === 'leetcode'
     ? (userHandle.lcStatus === 'ok' ? `@${userHandle.lcHandle}` : null)
-    : (userHandle.status === 'ok' ? `@${userHandle.handle}` : null);
+    : platform === 'gfg'
+      ? (gfg.isConnected ? `@${gfg.handle}` : null)
+      : (userHandle.status === 'ok' ? `@${userHandle.handle}` : null);
+
+  const loadGfgProblem = useCallback((p) => {
+    setPlatform('gfg');
+    setActivePanel('discover');
+    loadProblem({ ...p, platform: 'gfg' });
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [loadProblem]);
+
+  const startLoopFor = useCallback((company) => {
+    setPlatform('gfg');
+    setActivePanel('gauntlet');
+    gauntlet.start(company);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [gauntlet]);
 
   /* ── Sidebar filter content — rendered as JSX, not as a component type ── */
   const filterContentJSX = (
@@ -322,6 +391,11 @@ export default function App() {
       <Section title="Tags" badge={tags.length || undefined}>
         <TagSelector platform={platform} selectedTags={tags} onChange={setTags} />
       </Section>
+      {platform === 'gfg' && (
+        <Section title="Companies" badge={gfgCompanies.length || undefined}>
+          <CompanyPicker value={gfgCompanies} onChange={setGfgCompanies} />
+        </Section>
+      )}
       {platform === 'codeforces' && (
         <Section title="Filter Mode">
           <FilterModeSelector value={filterMode} onChange={setFilterMode} disabled={!hasFriends} hasHandle={userHandle.status === 'ok'} />
@@ -385,11 +459,14 @@ export default function App() {
         <div className="nav-divider">Navigate</div>
         {[
           { id: 'discover', label: 'Discover', Icon: Compass },
+          { id: 'gauntlet', label: 'Gauntlet', Icon: Swords },
           {
             id: 'profile', label: 'My Profile', Icon: User,
             badge: platform === 'leetcode'
               ? (userHandle.lcStatus === 'ok' ? `@${userHandle.lcHandle} • ${userHandle.lcSolvedCount} AC` : null)
-              : (userHandle.status === 'ok' ? `@${userHandle.handle} • ${userHandle.solvedCount} AC` : null)
+              : platform === 'gfg'
+                ? (gfg.isConnected ? `@${gfg.handle} • ${gfg.solvedCount} AC` : null)
+                : (userHandle.status === 'ok' ? `@${userHandle.handle} • ${userHandle.solvedCount} AC` : null)
           },
           {
             id: 'history', label: 'History', Icon: History,
@@ -624,6 +701,14 @@ export default function App() {
             {activePanel === 'discover' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} className="panel-in">
 
+                {platform === 'gfg' && showHero && (
+                  <PotdHub
+                    potd={potd}
+                    handle={gfg.isConnected ? gfg.handle : ''}
+                    onForge={loadGfgProblem}
+                  />
+                )}
+
                 <ForgeConsole
                   compact={!showHero}
                   platform={platform}
@@ -706,10 +791,32 @@ export default function App() {
                         userSolvedIds={userHandle.status === 'ok' ? userHandle.solvedIds : null}
                         userHandle={userHandle.status === 'ok' ? userHandle.handle : null}
                         lcSolvedSlugs={userHandle.lcStatus === 'ok' ? userHandle.lcSolvedSlugs : null}
+                        gfgSolvedSlugs={gfg.isConnected ? gfg.solvedSlugs : null}
                       />
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* ── GAUNTLET panel ── */}
+            {activePanel === 'gauntlet' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} className="panel-in">
+                <div>
+                  <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.03em', color: 'var(--green)', marginBottom: 6 }}>
+                    Company Gauntlet
+                  </h2>
+                  <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6 }}>
+                    A timed three-round GeeksforGeeks loop (Easy → Medium → Hard) tailored for placement prep.
+                  </p>
+                </div>
+                <GauntletPanel
+                  g={gauntlet}
+                  companies={gfgCompanyList}
+                  handle={gfg.isConnected ? gfg.handle : ''}
+                  defaultCompany={gfgTargets[0]}
+                  onForge={loadGfgProblem}
+                />
               </div>
             )}
 
@@ -721,7 +828,7 @@ export default function App() {
                     My Profile
                   </h2>
                   <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6 }}>
-                    Connect your Codeforces and LeetCode handles to track progress and personalize problem discovery.
+                    Connect your Codeforces, LeetCode, and GeeksforGeeks handles to track progress and personalize problem discovery.
                   </p>
                 </div>
                 <HandlePanel
@@ -731,7 +838,19 @@ export default function App() {
                   showOnlySolved={showOnlySolved} onShowOnlyChange={setShowOnlySolved}
                   lcExcludeSolved={lcExcludeSolved} onLcExcludeChange={setLcExcludeSolved}
                   lcShowOnlySolved={lcShowOnlySolved} onLcShowOnlyChange={setLcShowOnlySolved}
+                  gfg={gfg}
+                  gfgFilters={gfgFilters}
+                  onGfgFilters={setGfgFilters}
                 />
+                {gfg.isConnected && (
+                  <GfgInsightsPanel
+                    insights={insights}
+                    targets={gfgTargets}
+                    onToggleTarget={toggleTarget}
+                    onStartGauntlet={startLoopFor}
+                    onForge={loadGfgProblem}
+                  />
+                )}
               </div>
             )}
 
@@ -795,6 +914,7 @@ export default function App() {
         <div className="mob-nav-row">
           {[
             { id: 'discover', label: 'Discover', Icon: Compass },
+            { id: 'gauntlet', label: 'Gauntlet', Icon: Swords },
             { id: 'profile',  label: 'Profile',  Icon: User },
             { id: 'history',  label: 'History',  Icon: History },
           ].map(item => {

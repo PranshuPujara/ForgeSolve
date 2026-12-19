@@ -80,7 +80,19 @@ export const useProblemPicker = () => {
     setProblem(null); setError(null); setMeta(null); setNoFriendMatch(false);
   }, []);
 
-  return { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear };
+  const loadProblem = useCallback((p) => {
+    if (!p) return;
+    const normalized = { ...p, platform: p.platform || 'gfg' };
+    setProblem(normalized);
+    setError(null);
+    setNoFriendMatch(false);
+    setMeta(null);
+    if (normalized.id) addToHistory(`${normalized.platform}:${normalized.id}`);
+    if (normalized.rating) setLastRating(normalized.rating);
+    updateStreak();
+  }, []);
+
+  return { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear, loadProblem };
 };
 
 /* ── Fallback: construct a minimal problem when API is unreachable ── */
@@ -101,6 +113,18 @@ function buildFallbackProblem(platform, rawId) {
         rating: null,
       };
     }
+  }
+  if (platform === 'gfg') {
+    const clean = rawId.replace(/^gfg-/, '');
+    return {
+      id: rawId.startsWith('gfg-') ? rawId : `gfg-${clean}`,
+      titleSlug: clean,
+      platform: 'gfg',
+      name: clean.replace(/-/g, ' '),
+      url: `https://www.geeksforgeeks.org/problems/${clean}/1`,
+      tags: [],
+      rating: null,
+    };
   }
   // For other platforms, return null — the error message will show instead
   return null;

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ExternalLink, Copy, Check, RefreshCw, Clock, Users } from 'lucide-react';
 import { DifficultyBadge, PlatformBadge, Badge } from '../ui/Badge';
+import { GfgProblemExtras } from '../gfg';
 
 const CountUp = ({ target }) => {
   const [v, setV] = useState(0);
@@ -16,24 +17,27 @@ const CountUp = ({ target }) => {
 
 const PLAT_COLOR = { codeforces:'var(--blue)', leetcode:'var(--orange)', gfg:'var(--green)' };
 
-export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolvedIds, userHandle, lcSolvedSlugs }) => {
+export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolvedIds, userHandle, lcSolvedSlugs, gfgSolvedSlugs }) => {
   const [opened,  setOpened]  = useState(false);
   const [copied,  setCopied]  = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   const isCf = problem.platform === 'codeforces';
   const isLc = problem.platform === 'leetcode';
+  const isGfg = problem.platform === 'gfg';
 
   const accent = PLAT_COLOR[problem.platform] || 'var(--primary)';
   const tags = problem.tags || [];
   const visible = showAll ? tags : tags.slice(0,8);
 
-  // Check if user already solved this: CF checks problem.id, LC checks problem.titleSlug
+  // Check if user already solved this: CF checks problem.id, LC/GFG check problem.titleSlug
   const userSolved = isCf
     ? userSolvedIds?.has(problem.id)
     : isLc
       ? lcSolvedSlugs?.has(problem.titleSlug)
-      : false;
+      : isGfg
+        ? gfgSolvedSlugs?.has(problem.titleSlug)
+        : false;
 
   const handleOpen = () => {
     window.open(problem.url,'_blank','noopener,noreferrer');
@@ -103,6 +107,8 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolv
               )}
             </div>
           )}
+
+          {isGfg && <GfgProblemExtras problem={problem} />}
 
           {/* Friends solved (Codeforces only) */}
           {isCf && problem.friendsSolvedCount > 0 && (
