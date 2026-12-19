@@ -8,6 +8,7 @@ const codeforcesRouter = require('./routes/codeforces');
 const leetcodeRouter = require('./routes/leetcode');
 const healthRouter = require('./routes/health');
 const solveRouter = require('./routes/solve');
+const gfgRouter = require('./routes/gfg');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -58,6 +59,7 @@ app.use('/api/problems', problemsRouter);
 app.use('/api/codeforces', codeforcesRouter);
 app.use('/api/leetcode', leetcodeRouter);
 app.use('/api/solve', solveRouter);
+app.use('/api/gfg', gfgRouter);
 
 // Global error handler
 app.use((err, req, res, next) => {
@@ -85,6 +87,14 @@ const server = app.listen(PORT, () => {
       .catch(err => {
         console.warn(`[LC] Startup cache pre-warm warning: ${err.message}`);
       });
+  }
+
+  // Warm GFG catalog eagerly on startup (never crash boot on failure)
+  if (process.env.NODE_ENV !== 'test') {
+    require('./services/gfgService').getAllProblems().then(
+      p => console.log(`[GFG] pool ready: ${p.length}`),
+      e => console.warn('[GFG] prewarm failed:', e.message)
+    );
   }
 });
 

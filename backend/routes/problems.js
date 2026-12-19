@@ -25,6 +25,7 @@ router.post('/pick', async (req, res, next) => {
     const {
       platform = 'codeforces',
       tags = [],
+      companies = [],
       minRating, maxRating, difficulty,
       filterMode = 'none',
       friendHandles = [],
@@ -94,6 +95,7 @@ router.post('/pick', async (req, res, next) => {
       const base = filterProblems({
         problems,
         tags: q.dropTags ? [] : tags,
+        companies,
         minRating: pad(effectiveMin, -(q.ratingPad || 0)),
         maxRating: pad(effectiveMax, q.ratingPad || 0),
         difficulty,
@@ -172,6 +174,20 @@ router.post('/reattempt', async (req, res, next) => {
       return res.status(400).json({ error: 'problemId is required.' });
     }
 
+    if (platform === 'gfg') {
+      const found = await require('../services/gfgService').findById(problemId);
+      if (!found) {
+        return res.status(404).json({
+          error: `Problem "${problemId}" not found on ${platform}.`,
+          notFound: true,
+        });
+      }
+      return res.json({
+        problem: { ...found, platform },
+        meta: { isReattempt: true, platform },
+      });
+    }
+
     const problems = await loadProblems(platform);
     if (!problems) {
       return res.status(400).json({ error: `Unknown platform: ${platform}` });
@@ -207,6 +223,11 @@ router.post('/reattempt', async (req, res, next) => {
 router.post('/daily', async (req, res, next) => {
   try {
     const { platform = 'codeforces', tags = [], minRating = 1000, maxRating = 1800, difficulty } = req.body;
+    if (platform === 'gfg') {
+      const gfg = require('../services/gfgService');
+      const d = await gfg.getDailyProblem();
+      return res.json({ problem: d.problem, date: d.date, meta: { platform, fallback: d.fallback, expiresAt: d.expiresAt } });
+    }
     const problems = await loadProblems(platform);
     if (!problems) return res.status(400).json({ error: `Unknown platform: ${platform}` });
 

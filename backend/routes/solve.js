@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const rateLimit = require('express-rate-limit');
+const { checkGfg } = require('./solve.gfg');
 const router = express.Router();
 
 /**
@@ -15,7 +16,7 @@ const router = express.Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many checks — slow down.' } });
 
-const HANDLE_RE = /^[A-Za-z0-9_.-]{1,40}$/;
+const HANDLE_RE = /^[A-Za-z0-9_.-]{1,60}$/;
 const LC_BASE = () => process.env.LEETCODE_API_BASE_URL || 'http://localhost:3001';
 
 async function checkCodeforces({ handle, since, contestId, index }) {
@@ -58,6 +59,10 @@ router.get('/check', limiter, async (req, res, next) => {
     if (platform === 'leetcode') {
       if (!slug) return res.status(400).json({ error: 'slug is required' });
       return res.json(await checkLeetCode({ handle, since, slug }));
+    }
+    if (platform === 'gfg') {
+      if (!slug) return res.status(400).json({ error: 'slug is required' });
+      return res.json(await checkGfg({ handle, since, slug }));
     }
     return res.status(400).json({ error: 'Auto-detect is not available for this platform' });
   } catch (err) {
