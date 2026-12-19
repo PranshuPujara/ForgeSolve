@@ -24,10 +24,10 @@ const RECIPES = {
     { id: 'dp',   icon: Hammer, title: 'DP grind',       sub: 'medium · dynamic programming', vals: { difficulty: 'medium' }, tags: ['dynamic programming'] },
   ],
   gfg: [
-    { id: 'warm', icon: Flame,   title: 'Warm-up',     sub: 'easy',       vals: { difficulty: 'easy' },   tags: [] },
-    { id: 'core', icon: Target,  title: 'Core',        sub: 'medium',     vals: { difficulty: 'medium' }, tags: [] },
-    { id: 'hard', icon: Rocket,  title: 'Hard mode',   sub: 'hard',       vals: { difficulty: 'hard' },   tags: [] },
-    { id: 'rand', icon: Shuffle, title: 'Surprise me', sub: 'random level', random: true,                tags: [] },
+    { id: 'basic', icon: Flame,   title: 'Basics',      sub: 'basic',        vals: { difficulty: 'basic' },  tags: [] },
+    { id: 'warm',  icon: Flame,   title: 'Warm-up',     sub: 'easy',         vals: { difficulty: 'easy' },   tags: [] },
+    { id: 'core',  icon: Target,  title: 'Core',        sub: 'medium',       vals: { difficulty: 'medium' }, tags: [] },
+    { id: 'hard',  icon: Rocket,  title: 'Hard mode',   sub: 'hard',         vals: { difficulty: 'hard' },   tags: [] },
   ],
 };
 

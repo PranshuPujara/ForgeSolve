@@ -10,6 +10,7 @@ const PRESETS = [
   { label:'Master+',    min:2200, max:3500, color:'#f87171' },
 ];
 const LEVELS = [
+  { id:'basic',  label:'Basic',  color:'#60a5fa' },
   { id:'easy',   label:'Easy',   color:'#4ade80' },
   { id:'medium', label:'Medium', color:'#fbbf24' },
   { id:'hard',   label:'Hard',   color:'#f87171' },
@@ -121,9 +122,11 @@ export const DifficultySelector = ({ platform, minRating, maxRating, difficulty,
     );
   }
 
+  const levels = platform === 'gfg' ? LEVELS : LEVELS.filter(l => l.id !== 'basic');
+
   return (
-    <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:8 }}>
-      {LEVELS.map(l => {
+    <div style={{ display:'grid', gridTemplateColumns:`repeat(${levels.length},1fr)`, gap:8 }}>
+      {levels.map(l => {
         const active = difficulty===l.id;
         return (
           <button key={l.id} type="button"

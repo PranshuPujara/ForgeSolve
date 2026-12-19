@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle, AlertTriangle, ArrowUpRight, EyeOff, Eye, BarChart3, Info } from 'lucide-react';
 import { ProfileStats } from './ProfileStats';
+import { GfgHandleBlock } from '../gfg';
 
 const Toggle = ({ on, onChange, label, sub, icon: Icon, disabled = false, disabledHint, accent = 'var(--primary)', accentBg = 'var(--primary-bg)' }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -57,6 +58,9 @@ export const HandlePanel = ({
   onLcExcludeChange = () => { },
   lcShowOnlySolved = false,
   onLcShowOnlyChange = () => { },
+  gfg,
+  gfgFilters,
+  onGfgFilters,
 }) => {
   const {
     // Codeforces
@@ -366,6 +370,30 @@ export const HandlePanel = ({
           </div>
         )}
       </div>
+
+      {/* ═══════════════════════════════════════════════════
+          BLOCK 3: GEEKSFORGEEKS
+         ═══════════════════════════════════════════════════ */}
+      {gfg && (
+        <div style={{
+          display: 'flex', flexDirection: 'column', gap: 12,
+          padding: '16px', borderRadius: 12, background: 'var(--bg-card)',
+          border: `1.5px solid ${activePlatform === 'gfg' ? 'var(--green)' : 'var(--b1)'}`,
+          transition: 'border-color .2s'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="lbl" style={{ color: activePlatform === 'gfg' ? 'var(--green)' : 'var(--t2)' }}>
+              GEEKSFORGEEKS HANDLE
+            </span>
+            {activePlatform === 'gfg' && (
+              <span style={{ fontSize: 10, fontFamily: 'var(--mono)', padding: '2px 6px', borderRadius: 4, background: 'var(--green-bg)', color: 'var(--green)', fontWeight: 700 }}>
+                ACTIVE PLATFORM
+              </span>
+            )}
+          </div>
+          <GfgHandleBlock gfg={gfg} filters={gfgFilters} onFilters={onGfgFilters} />
+        </div>
+      )}
 
     </div>
   );

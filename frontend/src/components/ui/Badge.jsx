@@ -20,7 +20,7 @@ export const DifficultyBadge = ({ difficulty, rating }) => {
     const [col, lbl] = rating<=1000?['green',rating]:rating<=1400?['blue',rating]:rating<=1800?['yellow',rating]:rating<=2200?['orange',rating]:['red',rating];
     return <Badge color={col}><Star size={11} strokeWidth={2} /> {lbl}</Badge>;
   }
-  const m = { easy:['green','Easy'], medium:['yellow','Medium'], hard:['red','Hard'] };
+  const m = { basic:['blue','Basic'], easy:['green','Easy'], medium:['yellow','Medium'], hard:['red','Hard'] };
   const [c,l] = m[difficulty?.toLowerCase()]||['default',difficulty];
   return <Badge color={c}>{l}</Badge>;
 };
