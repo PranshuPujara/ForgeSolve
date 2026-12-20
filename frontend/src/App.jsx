@@ -84,8 +84,13 @@ const Section = memo(({ title, children, badge, icon: Icon, defaultOpen = true }
         transition: 'all 0.15s ease',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {Icon && <Icon size={13} strokeWidth={1.8} color="var(--t3)" />}
-          <span className="lbl">{title}</span>
+          {Icon && <Icon size={14} strokeWidth={2} color="var(--primary)" style={{ opacity: 0.85, flexShrink: 0 }} />}
+          <span style={{
+            fontSize: 12.5,
+            fontWeight: 700,
+            letterSpacing: '-0.01em',
+            color: 'var(--t1)',
+          }}>{title}</span>
           {badge != null && (
             <span style={{
               fontSize: 10, fontFamily: 'var(--mono)', padding: '2px 8px', borderRadius: 6,
@@ -372,11 +377,11 @@ export default function App() {
 
   /* ── Sidebar filter content — rendered as JSX, not as a component type ── */
   const filterContentJSX = (
-    <div style={{ padding: '0 18px 24px' }}>
+    <div style={{ padding: '4px 18px 24px' }}>
       <Section title="Platform">
         <PlatformSelector value={platform} onChange={changePlatform} />
       </Section>
-      <Section title="Difficulty" badge={diffBadge}>
+      <Section title={platform === 'codeforces' ? 'Rating Range' : 'Difficulty'} badge={diffBadge}>
         <DifficultySelector
           platform={platform} minRating={minRating} maxRating={maxRating}
           difficulty={difficulty} onChange={changeDifficulty}
@@ -388,7 +393,7 @@ export default function App() {
           </p>
         )}
       </Section>
-      <Section title="Tags" badge={tags.length || undefined}>
+      <Section title="Topics & Tags" badge={tags.length || undefined}>
         <TagSelector platform={platform} selectedTags={tags} onChange={setTags} />
       </Section>
       {platform === 'gfg' && (
@@ -397,7 +402,7 @@ export default function App() {
         </Section>
       )}
       {platform === 'codeforces' && (
-        <Section title="Filter Mode">
+        <Section title="Friend Filter">
           <FilterModeSelector value={filterMode} onChange={setFilterMode} disabled={!hasFriends} hasHandle={userHandle.status === 'ok'} />
         </Section>
       )}
@@ -440,8 +445,8 @@ export default function App() {
       </div>
 
       {/* Nav — hidden on mobile (bottom tab bar handles primary nav) */}
-      <nav className="sidebar-nav-block" style={{ padding: '0 10px 6px', flexShrink: 0, borderBottom: '1px solid var(--b0)' }}>
-        <div className="nav-divider">Navigate</div>
+      <nav className="sidebar-nav-block" style={{ padding: '4px 10px 8px', flexShrink: 0, borderBottom: '1px solid var(--b0)' }}>
+        <div className="nav-divider">Menu</div>
         {[
           { id: 'discover', label: 'Discover', Icon: Compass },
           { id: 'gauntlet', label: 'Gauntlet', Icon: Swords },

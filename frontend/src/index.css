@@ -258,13 +258,13 @@ body {
 
 /* ── Nav divider ───────────────────── */
 .nav-divider {
-  font-family: var(--mono);
-  font-size: 9px;
+  font-family: var(--font);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--t3);
-  padding: 8px 14px 5px;
+  padding: 10px 14px 6px;
   margin-top: 0;
 }
 
