@@ -305,7 +305,7 @@ export default function ForgeScene3D({
       const lean = 0.03 + 0.15 * ch.chest + 0.04 * ch.hip + low * 0.2 - pullB * 0.14 - fl * 0.3 + wA * 0.05 - rec * 0.03 + fzS * 0.06 + ss(st.insp) * 0.04;
       const twist = -0.12 + 0.2 * ch.chest - sS * 0.09 * wA;
       const pelvisTwist = -0.08 + 0.14 * ch.hip + sS * 0.07;
-      const crouch = low * 0.1 + 0.05 * ch.hip + 0.01 * rec;
+      const crouch = low * 0.045 + 0.025 * ch.hip + 0.006 * rec;
       const shift = { x: 0.045 * ch.hip - 0.01 + cS * 0.022 + idleSway * 0.012, z: 0.07 * ch.hip };
       const heelR = 0.24 * clamp((ch.hip - 0.3) / 0.7);
       const bob = -0.025 * sS * sS;

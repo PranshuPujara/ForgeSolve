@@ -10,7 +10,21 @@ export function useForgeShell({ phase, progress, name, stage, result, flinch, on
   const [hurt, setHurt] = useState(false);
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('fs_forge_sound') === '1'; } catch { return false; } });
 
-  if (sound && !audioRef.current) audioRef.current = createForgeAudio();
+  useEffect(() => {
+    if (!sound) return undefined;
+    const audio = audioRef.current || createForgeAudio();
+    audioRef.current = audio;
+    const unlock = () => { audio.enable(); };
+    // Browsers require a user gesture before audio can start, including after reload.
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      audio.dispose();
+      if (audioRef.current === audio) audioRef.current = null;
+    };
+  }, [sound]);
   useEffect(() => { if (phase !== 'accepted') setRevealed(false); }, [phase]);
   useEffect(() => { const id = setInterval(() => setTipIdx(i => i + 1), 6500); return () => clearInterval(id); }, []);
   const first = useRef(true);
@@ -23,7 +37,15 @@ export function useForgeShell({ phase, progress, name, stage, result, flinch, on
   const toggleSound = () => {
     const next = !sound; setSound(next);
     try { localStorage.setItem('fs_forge_sound', next ? '1' : '0'); } catch { /* private mode */ }
-    if (next) { audioRef.current = audioRef.current || createForgeAudio(); audioRef.current.enable(); audioRef.current.clink(0.8); }
+    if (next) {
+      const audio = audioRef.current || createForgeAudio();
+      audioRef.current = audio;
+      audio.enable();
+      audio.clink(0.65);
+    } else {
+      audioRef.current?.dispose();
+      audioRef.current = null;
+    }
   };
 
   const si = stage != null ? stage : stageIndex(progress);

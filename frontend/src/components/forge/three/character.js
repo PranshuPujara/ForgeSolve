@@ -25,13 +25,23 @@ export function ik3(a, target, l1, l2, pole, out) {
 }
 
 /** Lathe limb along +y from 0..len with a muscle swell. */
-function limbGeo(len, r0, r1, { swell = 0, at = 0.35, width = 0.3, steps = 14, seg = 20 } = {}) {
+function limbGeo(len, r0, r1, { swell = 0, at = 0.35, width = 0.3, steps = 14, seg = 20, folds = 0 } = {}) {
   const pts = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, base = r0 + (r1 - r0) * t, bump = swell * Math.exp(-(((t - at) / width) ** 2));
     pts.push(new THREE.Vector2(base + bump, t * len));
   }
-  const g = new THREE.LatheGeometry(pts, seg); g.computeVertexNormals(); return g;
+  const g = new THREE.LatheGeometry(pts, seg);
+  if (folds) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const t = y / len, angle = Math.atan2(x, z);
+      const scale = 1 + folds * Math.sin(Math.PI * t) * Math.cos(5 * angle + 1.8 * t);
+      p.setXYZ(i, x * scale, y, z * scale);
+    }
+  }
+  g.computeVertexNormals(); return g;
 }
 
 /** Orient a +y-aligned mesh from a to b. */
@@ -55,17 +65,23 @@ export function createSmith(T) {
   const R = rng(17);
   /* ── materials ── */
   const skinBump = grainTexture({ size: 128, amp: 60, seed: 4, repeat: [3, 3] });
-  const skin = new THREE.MeshPhysicalMaterial({ color: new THREE.Color('#c28b66'), roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.45, bumpMap: skinBump, bumpScale: 0.35, sheen: 0.22, sheenColor: new THREE.Color('#ff9a62'), sheenRoughness: 0.6 });
+  const skin = new THREE.MeshPhysicalMaterial({ color: new THREE.Color('#c28b66'), roughness: 0.72, metalness: 0, clearcoat: 0.04, clearcoatRoughness: 0.7, bumpMap: skinBump, bumpScale: 0.003, sheen: 0.08, sheenColor: new THREE.Color('#ff9a62'), sheenRoughness: 0.6 });
   const skinDark = skin.clone(); skinDark.color = new THREE.Color('#a8714f');
   const cloth = new THREE.MeshStandardMaterial({ map: weaveTexture({ a: '#252f4a', b: '#1e2840', repeat: [3, 3] }), roughness: 0.94 });
   const clothLight = new THREE.MeshStandardMaterial({ map: weaveTexture({ a: '#cfc6b1', b: '#c1b7a0', seed: 8, repeat: [4, 4] }), roughness: 0.95 });
+  const jacket = new THREE.MeshStandardMaterial({ map: weaveTexture({ a: '#d4c8ae', b: '#c6b99f', seed: 23, repeat: [3, 3] }), roughness: 1 });
+  const binding = new THREE.MeshStandardMaterial({ color: '#9e9077', roughness: 0.98, side: THREE.DoubleSide });
   const leatherBump = grainTexture({ size: 128, amp: 90, seed: 9, repeat: [3, 3] });
-  const leather = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: 0.72, bumpMap: leatherBump, bumpScale: 1.1, side: THREE.DoubleSide });
-  const leatherDark = new THREE.MeshStandardMaterial({ color: '#2d1d12', roughness: 0.62, bumpMap: leatherBump, bumpScale: 0.8 });
-  const hair = new THREE.MeshStandardMaterial({ color: '#15110f', roughness: 0.6, metalness: 0.1, bumpMap: leatherBump, bumpScale: 1.2 });
-  const beardM = new THREE.MeshStandardMaterial({ color: '#2c2118', roughness: 0.95, bumpMap: grainTexture({ size: 128, amp: 140, seed: 12, repeat: [6, 6] }), bumpScale: 1.6 });
+  const leather = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: 0.72, bumpMap: leatherBump, bumpScale: 0.008, side: THREE.DoubleSide });
+  const leatherDark = new THREE.MeshStandardMaterial({ color: '#2d1d12', roughness: 0.62, bumpMap: leatherBump, bumpScale: 0.006 });
+  const apronLeather = leather.clone();
+  apronLeather.color.set('#86532e');
+  const pocketLeather = apronLeather.clone();
+  pocketLeather.color.set('#744729');
+  const thread = new THREE.LineBasicMaterial({ color: '#ad8052' });
+  const hair = new THREE.MeshStandardMaterial({ color: '#15110f', roughness: 0.6, metalness: 0.1, bumpMap: leatherBump, bumpScale: 0.006 });
+  const beardM = new THREE.MeshStandardMaterial({ color: '#2c2118', roughness: 0.95, bumpMap: grainTexture({ size: 128, amp: 140, seed: 12, repeat: [6, 6] }), bumpScale: 0.008 });
   const red = new THREE.MeshStandardMaterial({ color: T.red, roughness: 0.85, side: THREE.DoubleSide });
-  const redObi = new THREE.MeshStandardMaterial({ color: new THREE.Color(T.red).multiplyScalar(0.55), roughness: 0.8 });
   const iron = new THREE.MeshStandardMaterial({ color: '#58606a', metalness: 0.85, roughness: 0.45 });
   const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 0.8, bumpMap: leatherBump, bumpScale: 0.8 });
   const eyeW = new THREE.MeshStandardMaterial({ color: '#e8dfd0', roughness: 0.3 });
@@ -79,49 +95,174 @@ export function createSmith(T) {
   const pelvis = new THREE.Group(); pelvis.position.y = 0.93; body.add(pelvis);
   const spine = new THREE.Group(); pelvis.add(spine);
 
+  // A continuous cloth underlayer bridges the animated spine and pelvis.
+  const waistUnderlayer = mesh(new THREE.SphereGeometry(0.17, 28, 18), cloth, pelvis);
+  waistUnderlayer.position.y = 0.025;
+  waistUnderlayer.scale.set(1.12, 0.85, 0.78);
   // hips / waist
   mesh(new THREE.SphereGeometry(0.16, 28, 18), cloth, pelvis).scale.set(1.12, 0.62, 0.72);
-  const waist = mesh(new THREE.TorusGeometry(0.175, 0.052, 16, 44), cloth, spine); waist.rotation.x = Math.PI / 2; waist.position.y = 0.02; waist.scale.set(1.12, 0.78, 1);
-  const obi = mesh(new THREE.CylinderGeometry(0.172, 0.176, 0.07, 40, 1, true), redObi, spine); obi.position.y = -0.045; obi.scale.set(1.12, 1, 0.74); obi.material.side = THREE.DoubleSide;
-  // tied sleeves: a small knot with two short tails at the back
-  { const knot = mesh(new THREE.SphereGeometry(0.06, 14, 10), cloth, spine); knot.position.set(0, -0.02, -0.17); knot.scale.set(1.5, 0.9, 0.8);
-    for (const sx of [-1, 1]) { const tail = mesh(new RoundedBoxGeometry(0.07, 0.26, 0.04, 2, 0.015), cloth, spine); tail.position.set(sx * 0.09, -0.16, -0.19); tail.rotation.set(0.15, 0, sx * 0.18); } }
-
-  // torso: bare, broad shoulders, V-taper
-  const prof = [[0.158, 0.0], [0.172, 0.08], [0.182, 0.16], [0.205, 0.26], [0.238, 0.36], [0.247, 0.43], [0.232, 0.49], [0.19, 0.54], [0.12, 0.58], [0.075, 0.6]].map(([r, y]) => new THREE.Vector2(r, y));
-  const torsoGeo = new THREE.LatheGeometry(prof, 44); torsoGeo.computeVertexNormals();
-  const torso = mesh(torsoGeo, skin, spine); torso.position.y = 0.02; torso.scale.set(1.16, 1, 0.64);
+  const sashX = 1.12, sashZ = 0.82, sashRadius = 0.186;
+  const sashProfile = [
+    [0.157, -0.061], [0.181, -0.061], [sashRadius, -0.049],
+    [0.192, -0.01], [0.186, 0.038], [0.177, 0.046], [0.157, 0.046],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const sash = mesh(new THREE.LatheGeometry(sashProfile, 44), pocketLeather, spine);
+  sash.scale.set(sashX, 1, sashZ);
+  // A continuous work jacket replaces the separate bare-torso muscle meshes.
+  const prof = [[0.154, -0.036], [0.167, 0.025], [0.179, 0.11], [0.195, 0.20], [0.22, 0.30], [0.243, 0.40], [0.246, 0.48], [0.214, 0.535], [0.154, 0.575], [0.071, 0.603]];
+  const torsoGeo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+  const torso = mesh(torsoGeo, jacket, spine); torso.scale.set(1.16, 1, 0.67);
+  const seam = new THREE.PlaneGeometry(1, 1, 2, 28);
+  const seamPos = seam.attributes.position;
+  // Lay the crossover binding directly on the jacket's lathed surface.
+  for (let i = 0; i < seamPos.count; i++) {
+    const t = seamPos.getY(i) + 0.5;
+    const y = 0.035 + 0.558 * t;
+    const hi = prof.findIndex(([, height]) => height >= y);
+    const [r0, y0] = prof[hi - 1], [r1, y1] = prof[hi];
+    const r = THREE.MathUtils.lerp(r0, r1, (y - y0) / (y1 - y0));
+    const angle = THREE.MathUtils.lerp(-0.64, 0.72, t) + seamPos.getX(i) * 0.019 / r;
+    seamPos.setXYZ(i, (r + 0.003) * Math.sin(angle), y, (r + 0.003) * Math.cos(angle));
+  }
+  seam.computeVertexNormals();
+  mesh(seam, binding, torso, { cast: false });
   const addMass = (r, x, y, z, sx, sy, sz, m = skin, parent = spine) => { const o = mesh(new THREE.SphereGeometry(r, 24, 16), m, parent); o.position.set(x, y, z); o.scale.set(sx, sy, sz); return o; };
-  for (const sx of [-1, 1]) {
-    addMass(0.1, sx * 0.1, 0.4, 0.085, 1, 0.78, 0.62);               // pec
-    addMass(0.075, sx * 0.13, 0.28, -0.05, 0.8, 1.7, 0.6);           // lat
-    addMass(0.052, sx * 0.16, 0.57, -0.02, 1.2, 0.8, 1);             // trapezius
-    addMass(0.04, sx * 0.045, 0.3, 0.11, 1.1, 0.8, 0.5, skinDark);   // pec underside shade
-    for (let r = 0; r < 3; r++) addMass(0.03, sx * 0.032, 0.2 - r * 0.062, 0.092, 1.05, 0.85, 0.55);   // abs
-  }
+  for (const side of [-1, 1]) addMass(0.083, side * 0.206, 0.494, 0, 1.02, 1, 0.88, jacket);
   const neck = mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.12, 20), skin, spine); neck.position.set(0, 0.64, 0.005);
-  mesh(new THREE.BoxGeometry(0.006, 0.2, 0.006), skinDark, spine).position.set(0, 0.2, 0.096);          // linea alba
 
-  /* leather apron (hugs the chest, hangs to the knees) */
-  const apGeo = new THREE.PlaneGeometry(0.4, 0.98, 10, 22);
-  { const p = apGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i) + 0.0;               // y ∈ [-0.49, 0.49]
-      const yy = y + 0.0;
-      const zBody = yy > 0.18 ? 0.158 : yy > -0.05 ? 0.12 + (yy + 0.05) * 0.16 : 0.13 - (yy + 0.05) * 0.04;
-      p.setZ(i, zBody + 0.012 - Math.pow(x / 0.2, 2) * (yy > 0.1 ? 0.06 : 0.05) + (yy < -0.2 ? Math.sin(x * 20) * 0.003 : 0));
+  // Each layer samples the same curved surface, including the pocket and its stitches.
+  // The panels tuck under the sash instead of relying on free-standing straps.
+  const apronLayers = [];
+  function apronPoint(u, t, lift = 0) {
+    const drop = Math.max(0, (t - 0.36) / 0.64);
+    const rise = Math.max(0, 1 - t / 0.36);
+    // Keep the leather above the widest part of the sash, fading into both panels.
+    const waistClearance = 0.016 * (1 - THREE.MathUtils.smoothstep(Math.abs(t - 0.36), 0.02, 0.16));
+    if (rise > 0) {
+      const y = THREE.MathUtils.lerp(-0.027, 0.43 - 0.015 * (1 - u * u), rise);
+      const hi = prof.findIndex(([, height]) => height >= y);
+      const [r0, y0] = prof[hi - 1], [r1, y1] = prof[hi];
+      const r = THREE.MathUtils.lerp(r0, r1, (y - y0) / (y1 - y0));
+      const angle = u * THREE.MathUtils.lerp(0.83, 0.57, rise);
+      const blend = THREE.MathUtils.smoothstep(rise, 0, 0.2);
+      return V(
+        THREE.MathUtils.lerp((sashRadius * sashX + lift) * Math.sin(u * 0.83),
+          (r * 1.16 + lift + 0.004) * Math.sin(angle), blend),
+        y,
+        THREE.MathUtils.lerp((sashRadius * sashZ + lift) * Math.cos(u * 0.83),
+          (r * 0.67 + lift + 0.004) * Math.cos(angle), blend) + waistClearance);
     }
-    apGeo.computeVertexNormals();
+    const angle = u * (0.83 - rise * 0.15 + drop * 0.07);
+    const radius = sashRadius - 0.004;
+    return V(
+      (radius * sashX + lift) * Math.sin(angle) + u * drop * 0.008,
+      t < 0.36 ? THREE.MathUtils.lerp(0.127, -0.027, t / 0.36)
+        : -0.027 - drop * 0.105 + drop ** 5 * u ** 4 * 0.02,
+      (radius * sashZ + lift) * Math.cos(angle) - rise * 0.018 + drop * (0.035 + drop * 0.015) + waistClearance);
   }
-  const apron = mesh(apGeo, leather, spine); apron.position.set(0, -0.04, 0.0);
-  const pocket = mesh(new RoundedBoxGeometry(0.2, 0.13, 0.012, 2, 0.004), leatherDark, apron); pocket.position.set(0, -0.2, 0.125);
-  const strapCurve = (sx) => new THREE.CatmullRomCurve3([V(sx * 0.13, 0.44, 0.15), V(sx * 0.1, 0.55, 0.12), V(sx * 0.07, 0.66, 0.04), V(sx * 0.03, 0.68, -0.06), V(0, 0.66, -0.09)]);
-  for (const sx of [-1, 1]) mesh(new THREE.TubeGeometry(strapCurve(sx), 20, 0.0085, 6, false), leatherDark, spine);
-  const beltCurve = new THREE.EllipseCurve(0, 0, 0.182, 0.115, 0, Math.PI * 2);
-  const belt = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beltCurve.getPoints(40).map(p => V(p.x, 0, p.y)), true), 40, 0.011, 6, true), leatherDark, spine); belt.position.y = -0.1;
-  const buckle = mesh(new RoundedBoxGeometry(0.035, 0.028, 0.01, 2, 0.004), new THREE.MeshStandardMaterial({ color: T.yellow, metalness: 0.9, roughness: 0.35 }), spine); buckle.position.set(0, -0.1, 0.123);
-  // tools in the belt
-  const rag = mesh(new RoundedBoxGeometry(0.06, 0.16, 0.02, 2, 0.008), clothLight, spine); rag.position.set(0.17, -0.14, 0.05); rag.rotation.z = 0.1;
+  function trackApronLayer(geo, surface = true) {
+    const pos = geo.attributes.position;
+    pos.setUsage(THREE.DynamicDrawUsage);
+    apronLayers.push({ geo, pos, rest: pos.array.slice(), surface });
+  }
+  function leatherPanel(mat, point, rows) {
+    const geo = new THREE.PlaneGeometry(2, 1, 16, rows);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const v = point(p.getX(i), 0.5 - p.getY(i));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    trackApronLayer(geo);
+    return mesh(geo, mat, spine);
+  }
+  leatherPanel(apronLeather, apronPoint, 25);
+  // Leather bands follow the jacket's actual profile from bib to back waistband.
+  for (const side of [-1, 1]) {
+    const strap = new THREE.PlaneGeometry(1, 1, 2, 48);
+    const vertices = strap.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const t = 0.5 - vertices.getY(i);
+      const y = t < 0.25
+        ? THREE.MathUtils.lerp(0.43, 0.535, t / 0.25)
+        : t < 0.5
+          ? 0.535 + 0.015 * Math.sin(Math.PI * (t - 0.25) / 0.25)
+          : THREE.MathUtils.lerp(0.535, 0.035, (t - 0.5) / 0.5);
+      const hi = prof.findIndex(([, height]) => height >= y);
+      const [r0, y0] = prof[hi - 1], [r1, y1] = prof[hi];
+      const radius = THREE.MathUtils.lerp(r0, r1, (y - y0) / (y1 - y0));
+      const angle = side * (t < 0.25
+        ? THREE.MathUtils.lerp(0.5, 0.85, t / 0.25)
+        : t < 0.5
+          ? THREE.MathUtils.lerp(0.85, 2.25, (t - 0.25) / 0.25)
+          : THREE.MathUtils.lerp(2.25, 3.65, (t - 0.5) * 2))
+        + vertices.getX(i) * 0.043 / radius;
+      const offset = 0.012 + 0.008 * Math.sin(Math.PI * t);
+      vertices.setXYZ(i, (radius + offset) * Math.sin(angle), y, (radius + offset) * Math.cos(angle));
+    }
+    strap.computeVertexNormals();
+    mesh(strap, apronLeather, torso);
+  }
+  const pocketPoint = (u, t, lift = 0) =>
+    apronPoint(u * (0.52 - 0.06 * t ** 4), 0.48 + 0.35 * t, 0.004 + 0.006 * Math.sin(t * Math.PI) * (1 - u * u) + lift);
+  leatherPanel(pocketLeather, pocketPoint, 8);
+
+  const stitches = [];
+  const stitch = (count, point) => {
+    for (let i = 0; i < count; i++) {
+      for (const t of [i / count, (i + 0.55) / count]) {
+        const p = point(t);
+        stitches.push(p.x, p.y, p.z);
+      }
+    }
+  };
+  for (const side of [-1, 1]) {
+    stitch(24, t => apronPoint(side * 0.94, 0.025 + 0.94 * t, 0.002));
+    stitch(7, t => pocketPoint(side * 0.89, 0.07 + 0.86 * t, 0.002));
+  }
+  stitch(18, t => apronPoint(1.88 * t - 0.94, 0.025, 0.002));
+  stitch(23, t => apronPoint(1.88 * t - 0.94, 0.965, 0.002));
+  stitch(10, t => pocketPoint(1.78 * t - 0.89, 0.93, 0.002));
+  const stitchGeo = new THREE.BufferGeometry();
+  stitchGeo.setAttribute('position', new THREE.Float32BufferAttribute(stitches, 3));
+  trackApronLayer(stitchGeo, false);
+  spine.add(new THREE.LineSegments(stitchGeo, thread));
+
+  const apronThighs = [0, 1].map(() => ({ hip: V(), knee: V() }));
+  const apronSkin = 0.112;
+  const hemWeight = y => THREE.MathUtils.smoothstep(-y, 0.005, 0.06);
+  let apronFlare = 0;
+  function fitApron() {
+    // A single smooth bend keeps leather, pocket and stitches in one continuous surface.
+    let target = 0;
+    const { rest: panelRest } = apronLayers[0];
+    for (let i = 0; i < panelRest.length; i += 3) {
+      const x = panelRest[i], y = panelRest[i + 1], weight = hemWeight(y);
+      if (weight < 0.4) continue;
+      for (const { hip, knee } of apronThighs) {
+        const t = clamp((y - hip.y) / Math.min(-0.001, knee.y - hip.y));
+        const centerX = THREE.MathUtils.lerp(hip.x, knee.x, t);
+        const radius = apronSkin * (1 - 0.22 * t) + 0.006;
+        const dx = Math.abs(x - centerX);
+        if (dx < radius) {
+          const front = THREE.MathUtils.lerp(hip.z, knee.z, t)
+            + Math.sqrt(radius * radius - dx * dx) + 0.012;
+          target = Math.max(target, (front - panelRest[i + 2]) / weight);
+        }
+      }
+    }
+    // Move out immediately for clearance; ease only the return toward the body.
+    apronFlare = target > apronFlare ? target : apronFlare + (target - apronFlare) * 0.18;
+    for (const { geo, pos, rest, surface } of apronLayers) {
+      for (let i = 0; i < pos.count; i++) {
+        const k = i * 3;
+        pos.setZ(i, rest[k + 2] + apronFlare * hemWeight(rest[k + 1]));
+      }
+      pos.needsUpdate = true;
+      if (surface) geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+    }
+  }
 
   /* ── head ── */
   const neckBase = new THREE.Group(); neckBase.position.set(0, 0.71, 0.015); spine.add(neckBase);
@@ -135,7 +276,11 @@ export function createSmith(T) {
   for (const sx of [-1, 1]) {
     const b = mesh(new THREE.CapsuleGeometry(0.0125, 0.052, 6, 10), hair, head); b.rotation.z = Math.PI / 2 + sx * 0.2; b.position.set(sx * 0.044, 0.045, 0.108); b.scale.set(1, 1, 0.8); brows.push(b);
     const ridge = mesh(new THREE.CapsuleGeometry(0.013, 0.07, 6, 10), skin, head); ridge.rotation.z = Math.PI / 2 + sx * 0.12; ridge.position.set(sx * 0.044, 0.038, 0.104); ridge.scale.set(1, 1, 0.75);
-    const ear = addMass(0.025, sx * 0.112, -0.012, -0.005, 0.5, 1.15, 0.8, skin, head);
+    cheek(sx);
+    const ear = addMass(0.025, sx * 0.112, -0.015, -0.003, 0.7, 1.18, 0.76, skin, head);
+    ear.rotation.z = -sx * 0.1;
+    const innerEar = addMass(0.012, sx * 0.128, -0.014, 0, 0.22, 1.25, 0.65, skinDark, head);
+    innerEar.rotation.z = -sx * 0.1;
   }
   const eyes = [];
   for (const sx of [-1, 1]) {
@@ -172,10 +317,10 @@ export function createSmith(T) {
   mesh(new THREE.SphereGeometry(0.028, 18, 14), hair, knot).position.y = 0.075;
   const band = mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 16), red, knot); band.position.y = 0.012; band.rotation.x = Math.PI / 2;
   // hachimaki (headband) + knot at the back
-  const hb = mesh(new THREE.CylinderGeometry(0.1275, 0.1305, 0.036, 44, 1, true), red, head); hb.position.set(0, 0.052, -0.004); hb.rotation.x = -0.1; hb.scale.set(0.95, 1, 1.03);
-  const hbKnot = mesh(new THREE.SphereGeometry(0.022, 14, 10), red, head); hbKnot.position.set(0, 0.04, -0.128); hbKnot.scale.set(1.2, 0.9, 0.9);
+  const hb = mesh(new THREE.CylinderGeometry(0.1275, 0.1305, 0.036, 44, 1, true), clothLight, head); hb.position.set(0, 0.052, -0.004); hb.rotation.x = -0.1; hb.scale.set(0.95, 1, 1.03);
+  const hbKnot = mesh(new THREE.SphereGeometry(0.022, 14, 10), clothLight, head); hbKnot.position.set(0, 0.04, -0.128); hbKnot.scale.set(1.2, 0.9, 0.9);
   // tails: segmented ribbons driven by the verlet rope (world space)
-  const tails = [0, 1].map(() => { const segs = []; for (let i = 0; i < 5; i++) { const s = mesh(new THREE.BoxGeometry(0.026 - i * 0.002, 1, 0.003), red, world, { receive: false }); segs.push(s); } return segs; });
+  const tails = [0, 1].map(() => { const segs = []; for (let i = 0; i < 5; i++) { const s = mesh(new THREE.BoxGeometry(0.024 - i * 0.002, 1, 0.003), clothLight, world, { receive: false }); segs.push(s); } return segs; });
   const hbKnotAnchor = V();
 
   /* ── limbs (world space) ── */
@@ -218,10 +363,14 @@ export function createSmith(T) {
   const mkArm = (poleR = 0.02) => {
     const g = new THREE.Group(); world.add(g);
     const up = mesh(limbGeo(ARM.l1, 0.058, 0.047, { swell: 0.014, at: 0.32, width: 0.26 }), skin, g); up.userData.len = ARM.l1;
+    const sleeveLen = ARM.l1 * 0.69;
+    mesh(limbGeo(sleeveLen, 0.073, 0.067, { swell: 0.01, folds: 0.046 }), jacket, up);
+    const cuff = mesh(new THREE.TorusGeometry(0.063, 0.006, 8, 24), binding, up);
+    cuff.rotation.x = Math.PI / 2; cuff.position.y = sleeveLen;
     const fore = mesh(limbGeo(ARM.l2, 0.05, 0.034, { swell: 0.012, at: 0.22, width: 0.25 }), skin, g); fore.userData.len = ARM.l2;
     const wrap = mesh(limbGeo(ARM.l2 * 0.62, 0.0455, 0.0385, { swell: 0.003, at: 0.5, width: 0.4, steps: 8 }), clothLight, fore); wrap.position.y = ARM.l2 * 0.38; wrap.userData.len = ARM.l2 * 0.62;
     const band = mesh(new THREE.TorusGeometry(0.039, 0.0075, 8, 20), leatherDark, fore); band.position.y = ARM.l2 * 0.9; band.rotation.x = Math.PI / 2;
-    const delt = mesh(new THREE.SphereGeometry(0.07, 24, 18), skin, g); delt.scale.set(1.0, 1.1, 0.95);
+    const delt = mesh(new THREE.SphereGeometry(0.079, 24, 18), jacket, g); delt.scale.set(1.0, 1.08, 0.95);
     const elbow = mesh(new THREE.SphereGeometry(0.049, 18, 14), skin, g);
     // hand: a fist around the pole + a short "back of the hand" bridge so any wrist angle stays connected
     const fist = mkFist(poleR); g.add(fist);
@@ -233,8 +382,8 @@ export function createSmith(T) {
   const LEG = { l1: 0.47, l2: 0.46 };
   const mkLeg = () => {
     const g = new THREE.Group(); world.add(g);
-    const th = mesh(limbGeo(LEG.l1, 0.112, 0.082, { swell: 0.012, at: 0.3, width: 0.3 }), cloth, g); th.userData.len = LEG.l1;
-    const sh = mesh(limbGeo(LEG.l2, 0.084, 0.06, { swell: 0.008, at: 0.2, width: 0.3 }), cloth, g); sh.userData.len = LEG.l2;
+    const th = mesh(limbGeo(LEG.l1, 0.112, 0.084, { swell: 0.016, at: 0.3, width: 0.3, folds: 0.065 }), cloth, g); th.userData.len = LEG.l1;
+    const sh = mesh(limbGeo(LEG.l2, 0.084, 0.06, { swell: 0.009, at: 0.2, width: 0.3, folds: 0.05 }), cloth, g); sh.userData.len = LEG.l2;
     const wr = mesh(limbGeo(LEG.l2 * 0.55, 0.065, 0.058, { swell: 0.002, steps: 6 }), clothLight, sh); wr.position.y = LEG.l2 * 0.42;
     const knee = mesh(new THREE.SphereGeometry(0.086, 16, 12), cloth, g);
     const foot = new THREE.Group(); g.add(foot);
@@ -284,7 +433,7 @@ export function createSmith(T) {
     pelvis.position.set(sh.x, 0.93 - (p.crouch || 0) + (p.bob || 0), sh.z);
     pelvis.rotation.set(0, p.pelvisTwist || 0, p.roll || 0);
     spine.rotation.set(p.lean || 0, p.twist || 0, 0);
-    const br = 1 + (p.breathe || 0) * 0.012; torso.scale.set(1.16 * br, 1, 0.64 * br);
+    const br = 1 + (p.breathe || 0) * 0.012; torso.scale.set(1.16 * br, 1, 0.67 * br);
     body.updateMatrixWorld(true);
 
     // head tracks the work: the neck takes ~30 %, the head the rest; the world gaze stays on target whatever the torso does
@@ -319,9 +468,13 @@ export function createSmith(T) {
       ik3(hipP, ankle, LEG.l1, LEG.l2, tmp.d.copy(fwd).addScaledVector(out, sx * 0.28).add(V(0, 0.1, 0)), io);
       placeLimb(leg.th, hipP, io.mid, LEG.l1); placeLimb(leg.sh, io.mid, io.end, LEG.l2);
       leg.knee.position.copy(io.mid);
+      const thigh = apronThighs[sx < 0 ? 0 : 1];
+      spine.worldToLocal(thigh.hip.copy(hipP));
+      spine.worldToLocal(thigh.knee.copy(io.mid));
       leg.foot.position.copy(ft); leg.foot.position.y += lift; leg.foot.position.addScaledVector(fwd, -0.17 * (1 - Math.cos(heel)));
       leg.foot.rotation.set(0, body.rotation.y + yaw, 0); leg.foot.rotateX(-heel);
     }
+    fitApron();
 
     // arms: elbows flare out when the hand is high, tuck in when it's low
     const fl = clamp(p.flareR || 0);
