@@ -687,9 +687,8 @@ body.sidebar-resizing { cursor: col-resize; user-select: none; }
   .tap-44 { min-height: 44px; min-width: 44px; }
 }
 
-/* ── Sidebar on mobile: hide redundant nav/brand ── */
+/* ── Sidebar on mobile: hide redundant nav ── */
 @media (max-width: 768px) {
   .sidebar-nav-block { display: none !important; }
-  .sidebar-brand-block { display: none !important; }
   .sidebar-section-noop { display: none !important; }
 }

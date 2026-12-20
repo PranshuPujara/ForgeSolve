@@ -439,21 +439,6 @@ export default function App() {
         </button>
       </div>
 
-      {/* Brand — hidden on mobile (drawer header replaces it) */}
-      <div className="sidebar-brand-block" style={{ padding: '20px 18px 16px', borderBottom: '1px solid var(--b0)', flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Logo size={36} />
-          <div>
-            <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: '-.04em', color: 'var(--primary)', lineHeight: 1 }}>
-              ForgeSolve
-            </div>
-            <div style={{ fontSize: 8.4, color: 'var(--t3)', marginTop: 4, fontFamily: 'var(--mono)', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-              elite problems
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Nav — hidden on mobile (bottom tab bar handles primary nav) */}
       <nav className="sidebar-nav-block" style={{ padding: '0 10px 6px', flexShrink: 0, borderBottom: '1px solid var(--b0)' }}>
         <div className="nav-divider">Navigate</div>
