@@ -82,7 +82,7 @@ export function ForgeConsole({
           <Flame size={14} strokeWidth={2} color={hot} />
           <span style={{ color: accent, fontWeight: 700 }}>{PLATFORM_LABEL[platform] || platform}</span>
           <span style={{ color: 'var(--b2)' }}>·</span>
-          <span style={{ color: level ? 'var(--t2)' : 'var(--t3)', fontWeight: 600, textTransform: 'capitalize' }}>{level || '—'}</span>
+          <span style={{ color: level ? 'var(--t2)' : 'var(--t3)', fontWeight: 600, textTransform: 'capitalize' }}>{level || 'any'}</span>
           {tags.length > 0 && <><span style={{ color: 'var(--b2)' }}>·</span><span style={{ color: 'var(--t2)', fontWeight: 600 }}>{tags.slice(0, 2).join(', ')}{tags.length > 2 ? ` +${tags.length - 2}` : ''}</span></>}
           {mods.map(m => <span key={m} className="fg-mod" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>{m}</span>)}
         </div>
@@ -122,7 +122,7 @@ export function ForgeConsole({
           </div>
           <div style={{ display: 'flex', gap: 9 }}>
             <div className={`fg-slot${hasPlatform ? ' set' : ' empty'}`}><span className="lbl">Platform</span><b>{PLATFORM_LABEL[platform] || '—'}</b></div>
-            <div className={`fg-slot${level ? ' set' : ' empty'}`}><span className="lbl">Level</span><b>{level || 'not set'}</b></div>
+            <div className={`fg-slot${level ? ' set' : ''}`}><span className="lbl">Level</span><b>{level || 'any'}</b></div>
             <div className={`fg-slot${tags.length ? ' set' : ' empty'}`}><span className="lbl">Tags</span><b>{tags.length ? tags.length : 'any'}</b></div>
           </div>
           {mods.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -6 }}>{mods.map(m => <span key={m} className="fg-mod">{m}</span>)}</div>}

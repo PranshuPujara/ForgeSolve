@@ -47,7 +47,7 @@ const useReady = (platform, minRating, maxRating, difficulty) => {
   const hasPlatform = !!platform;
   const hasDifficulty = platform === 'codeforces'
     ? (!!minRating && !!maxRating && maxRating >= minRating)
-    : !!difficulty;
+    : true;
   return { ready: hasPlatform && hasDifficulty, hasPlatform, hasDifficulty };
 };
 
@@ -329,11 +329,11 @@ export default function App() {
   const hasFriends = friends.length > 0 && platform === 'codeforces';
   const diffBadge = platform === 'codeforces'
     ? (minRating === maxRating ? `=${minRating}` : `${minRating}–${maxRating}`)
-    : difficulty || undefined;
+    : difficulty || 'any';
   const hintText = !hasPlatform
     ? 'Select a platform to begin'
     : !hasDifficulty
-      ? (platform === 'codeforces' ? 'Set a valid rating range' : 'Pick a difficulty')
+      ? 'Set a valid rating range'
       : null;
   const showHero = !problem && !error;
   const applyPreset = useCallback(({ vals, tags: presetTags }) => {
@@ -381,10 +381,10 @@ export default function App() {
           platform={platform} minRating={minRating} maxRating={maxRating}
           difficulty={difficulty} onChange={changeDifficulty}
         />
-        {!hasDifficulty && hasPlatform && (
+        {!hasDifficulty && hasPlatform && platform === 'codeforces' && (
           <p style={{ marginTop: 8, fontSize: 11, color: 'var(--orange)', fontFamily: 'var(--mono)', display: 'flex', alignItems: 'center', gap: 5 }}>
             <AlertCircle size={13} strokeWidth={2} />
-            {platform === 'codeforces' ? 'Valid range required (max ≥ min, min ≥ 800)' : 'Pick a level to continue'}
+            Valid range required (max ≥ min, min ≥ 800)
           </p>
         )}
       </Section>
