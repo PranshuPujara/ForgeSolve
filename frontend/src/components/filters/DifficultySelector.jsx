@@ -2,18 +2,18 @@ import { useState, useCallback } from 'react';
 import { SlidersHorizontal, AlertTriangle, Target, ChevronDown, ChevronUp } from 'lucide-react';
 
 const PRESETS = [
-  { label:'Newbie',     min:800,  max:1000, color:'#4ade80' },
-  { label:'Pupil',      min:1000, max:1300, color:'#60a5fa' },
-  { label:'Specialist', min:1300, max:1600, color:'#818cf8' },
-  { label:'Expert',     min:1600, max:1900, color:'#a78bfa' },
-  { label:'CM',         min:1900, max:2200, color:'#fb923c' },
-  { label:'Master+',    min:2200, max:3500, color:'#f87171' },
+  { label:'Newbie',     min:800,  max:1000 },
+  { label:'Pupil',      min:1000, max:1300 },
+  { label:'Specialist', min:1300, max:1600 },
+  { label:'Expert',     min:1600, max:1900 },
+  { label:'CM',         min:1900, max:2200 },
+  { label:'Master+',    min:2200, max:3500 },
 ];
 const LEVELS = [
-  { id:'basic',  label:'Basic',  color:'#60a5fa' },
-  { id:'easy',   label:'Easy',   color:'#4ade80' },
-  { id:'medium', label:'Medium', color:'#fbbf24' },
-  { id:'hard',   label:'Hard',   color:'#f87171' },
+  { id:'basic',  label:'Basic' },
+  { id:'easy',   label:'Easy' },
+  { id:'medium', label:'Medium' },
+  { id:'hard',   label:'Hard' },
 ];
 
 const validate = (min, max) => {
@@ -91,16 +91,16 @@ export const DifficultySelector = ({ platform, minRating, maxRating, difficulty,
           {PRESETS.map(p => {
             const active = activePreset?.label===p.label;
             return (
-              <button key={p.label} type="button"
+              <button key={p.label} aria-pressed={active} type="button"
                 onClick={()=>{ onChange({ minRating:p.min, maxRating:p.max }); setShowCustom(false); }}
                 style={{ padding:'10px 6px', borderRadius:9, cursor:'pointer', textAlign:'center',
-                  background:active?`${p.color}12`:'var(--bg-el)',
-                  border:`1.5px solid ${active?p.color+'60':'var(--b1)'}`, transition:'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                  background:active?'var(--primary-bg)':'var(--bg-el)',
+                  border:`1.5px solid ${active?'var(--selection)':'var(--b1)'}`, transition:'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)' }}
                 onMouseEnter={e=>{ if(!active) { e.currentTarget.style.borderColor='var(--b2)'; e.currentTarget.style.transform='translateY(-1px)'; }}}
                 onMouseLeave={e=>{ if(!active) { e.currentTarget.style.borderColor='var(--b1)'; e.currentTarget.style.transform=''; }}}
               >
-                <div style={{ fontSize:12, fontWeight:800, color:active?p.color:'var(--t2)' }}>{p.label}</div>
-                <div style={{ fontSize:10, color:active?p.color+'dd':'var(--t3)', marginTop:2, fontFamily:'var(--mono)', fontWeight:700, letterSpacing:'.05em' }}>{p.min}–{p.max}</div>
+                <div style={{ fontSize:12, fontWeight:800, color:active?'var(--primary)':'var(--t2)' }}>{p.label}</div>
+                <div style={{ fontSize:10, color:active?'var(--t1)':'var(--t3)', marginTop:2, fontFamily:'var(--mono)', fontWeight:700, letterSpacing:'.05em' }}>{p.min}–{p.max}</div>
               </button>
             );
           })}
@@ -129,12 +129,12 @@ export const DifficultySelector = ({ platform, minRating, maxRating, difficulty,
       {levels.map(l => {
         const active = difficulty===l.id;
         return (
-          <button key={l.id} type="button"
+          <button key={l.id} aria-pressed={active} type="button"
             onClick={()=>onChange({ difficulty:active?null:l.id })}
             style={{ padding:'11px 8px', borderRadius:10, cursor:'pointer', textAlign:'center',
-              background:active?`${l.color}12`:'var(--bg-el)',
-              border:`1.5px solid ${active?l.color+'60':'var(--b1)'}`,
-              color:active?l.color:'var(--t2)', fontSize:13, fontWeight:800, transition:'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              background:active?'var(--primary-bg)':'var(--bg-el)',
+              border:`1.5px solid ${active?'var(--selection)':'var(--b1)'}`,
+              color:active?'var(--primary)':'var(--t2)', fontSize:13, fontWeight:800, transition:'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               letterSpacing:'-.02em' }}
             onMouseEnter={e=>{ if(!active) { e.currentTarget.style.borderColor='var(--b2)'; e.currentTarget.style.transform='translateY(-1px)'; }}}
             onMouseLeave={e=>{ if(!active) { e.currentTarget.style.borderColor='var(--b1)'; e.currentTarget.style.transform=''; }}}

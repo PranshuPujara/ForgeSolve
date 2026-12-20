@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Trash2, AlertCircle, ExternalLink, Swords, Clock } from 'lucide-react';
+import './history.css';
 import { getHistory, clearHistory } from '../../utils/localStorage';
 
 /* ── URL builder ─────────────────────────────────── */
@@ -296,7 +297,7 @@ export const HistoryPanel = ({ onClear, onReattempt, forceOpen = false }) => {
     </>
   );
 
-  if (forceOpen) return inner;
+  if (forceOpen) return <HistoryPage history={history} onReattempt={onReattempt} onClear={() => { clearHistory(); onClear?.(); }} />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -327,3 +328,52 @@ export const HistoryPanel = ({ onClear, onReattempt, forceOpen = false }) => {
     </div>
   );
 };
+function HistoryPage({ history, onReattempt, onClear }) {
+  const [query, setQuery] = useState('');
+  const [platform, setPlatform] = useState('all');
+  const [confirm, setConfirm] = useState(false);
+  const filtered = history.filter(item =>
+    (platform === 'all' || getPlatform(item) === platform) &&
+    getDisplayId(item).toLowerCase().includes(query.trim().toLowerCase()));
+  const labels = { codeforces: 'Codeforces', leetcode: 'LeetCode', gfg: 'GeeksforGeeks' };
+
+  return (
+    <section className="history-page" aria-label="Practice history">
+      {!history.length ? <div className="history-empty"><Clock size={24} /><strong>Your history starts here</strong><p>Problems you discover will appear here for another attempt.</p></div> : <>
+        <div className="history-toolbar">
+          <label className="history-search"><span className="history-label">Search history</span>
+            <input type="search" placeholder="Search by problem ID or name" value={query} onChange={e => setQuery(e.target.value)} />
+          </label>
+          <label className="history-filter"><span className="history-label">Platform</span>
+            <select value={platform} onChange={e => setPlatform(e.target.value)}>
+              <option value="all">All platforms</option>
+              {Object.entries(labels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="history-meta"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? 'problem' : 'problems'}{filtered.length !== history.length ? ' found' : ' saved'} · newest first</span><span>Up to 200 stored on this device</span></div>
+        {filtered.length ? <ol className="history-list">
+          {filtered.map(item => {
+            const id = getDisplayId(item);
+            const source = getPlatform(item);
+            const url = buildUrl(item);
+            return <li key={item}>
+              <div className="history-item">
+                <span className="history-source">{labels[source] || source}</span>
+                <strong>{id}</strong>
+              </div>
+              <div className="history-actions">
+                {onReattempt && <button type="button" onClick={() => onReattempt(item)} aria-label={`Retry ${id}`}><Swords size={15} /> Retry</button>}
+                {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${id} on ${labels[source] || source} in a new tab`}><ExternalLink size={15} /> Open</a>}
+              </div>
+            </li>;
+          })}
+        </ol> : <div className="history-empty"><strong>No matching problems</strong><p>Try a different search or platform.</p><button type="button" onClick={() => { setQuery(''); setPlatform('all'); }}>Clear filters</button></div>}
+        <div className="history-clear">
+          {confirm ? <><span>Clear all {history.length} saved problems?</span><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="history-danger" onClick={() => { onClear(); setConfirm(false); }}>Clear all</button></> :
+            <button type="button" onClick={() => setConfirm(true)}><Trash2 size={15} /> Clear history</button>}
+        </div>
+      </>}
+    </section>
+  );
+}

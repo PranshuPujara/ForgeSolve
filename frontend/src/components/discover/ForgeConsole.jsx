@@ -7,7 +7,6 @@ import { weaponFor } from '../forge/geometry';
 import './forge.css';
 
 /* ── static config ─────────────────────────────── */
-const ACCENT = { codeforces: 'var(--blue)', leetcode: 'var(--orange)', gfg: 'var(--green)' };
 const PLATFORM_LABEL = { codeforces: 'Codeforces', leetcode: 'LeetCode', gfg: 'GFG' };
 
 const RECIPES = {
@@ -34,15 +33,15 @@ const RECIPES = {
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /* ── CTA row (shared by hero + compact) ────────── */
-const CtaRow = ({ ready, loading, onPick, onDaily }) => (
+const CtaRow = ({ ready, dailyReady, loading, onPick, onDaily }) => (
   <div className="cta-row" style={{ display: 'flex', gap: 9 }}>
     <button type="button" onClick={onPick} disabled={!ready || loading} className={`fg-cta ${ready ? 'ready' : 'idle'}`}
       style={{ opacity: loading ? .75 : 1 }}>
       {loading
         ? <><span style={{ width: 17, height: 17, border: '3px solid currentColor', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin .7s linear infinite' }} />Striking…</>
-        : <><Zap size={18} strokeWidth={2.5} />Get Problem</>}
+        : <><Zap size={18} strokeWidth={2.5} />Get Problem{ready && <kbd aria-hidden="true">Enter <CornerDownLeft size={12} /></kbd>}</>}
     </button>
-    <button type="button" onClick={onDaily} disabled={!ready || loading} className="fg-sec cta-secondary">
+    <button type="button" onClick={onDaily} disabled={!dailyReady || loading} className="fg-sec cta-secondary">
       <CalendarDays size={16} strokeWidth={1.8} /> Daily
     </button>
   </div>
@@ -53,9 +52,9 @@ export function ForgeConsole({
   compact = false, platform, minRating, maxRating, difficulty, tags = [],
   filterMode = 'none', smartMode = false, excludeActive = false, onlyActive = false,
   handleLabel = null, ready, hasPlatform = true, hintText = null, loading = false,
-  onPick, onDaily, onPreset, armory = [],
+  onPick, onDaily, onPreset, armory = [], dailyCard = null,
 }) {
-  const accent = ACCENT[platform] || 'var(--primary)';
+  const accent = 'var(--primary)';
   const isCF = platform === 'codeforces';
 
   const level = isCF ? (minRating === maxRating ? `=${minRating}` : `${minRating}–${maxRating}`) : (difficulty || null);
@@ -83,10 +82,10 @@ export function ForgeConsole({
           <span style={{ color: accent, fontWeight: 700 }}>{PLATFORM_LABEL[platform] || platform}</span>
           <span style={{ color: 'var(--b2)' }}>·</span>
           <span style={{ color: level ? 'var(--t2)' : 'var(--t3)', fontWeight: 600, textTransform: 'capitalize' }}>{level || 'any'}</span>
-          {tags.length > 0 && <><span style={{ color: 'var(--b2)' }}>·</span><span style={{ color: 'var(--t2)', fontWeight: 600 }}>{tags.slice(0, 2).join(', ')}{tags.length > 2 ? ` +${tags.length - 2}` : ''}</span></>}
+          {tags.length > 0 && <><span style={{ color: 'var(--b2)' }}>·</span><span style={{ color: 'var(--t2)', fontWeight: 600 }}>{tags.join(', ')}</span></>}
           {mods.map(m => <span key={m} className="fg-mod" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>{m}</span>)}
         </div>
-        <CtaRow ready={ready} loading={loading} onPick={onPick} onDaily={onDaily} />
+        <CtaRow ready={ready} dailyReady={ready || platform === 'leetcode'} loading={loading} onPick={onPick} onDaily={onDaily} />
         {hintText && !loading && (
           <p style={{ fontSize: 12, color: 'var(--primary)', fontFamily: 'var(--mono)', textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 5, fontWeight: 600 }}>
             <AlertCircle size={14} strokeWidth={2} />{hintText}
@@ -109,39 +108,42 @@ export function ForgeConsole({
 
   return (
     <div className="anim-up" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14, ['--hot']: hot }}>
-      <section className="fg-card" aria-label="Forge">
-        <ForgeScene phase={phase} heat={heat} weapon={weapon} accent={accent} trophies={trophies}
-          className="fs-hero" />
-        <div style={{ padding: '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="fg-chip" style={{ '--c': hot, color: status === 'cold' ? 'var(--t2)' : 'var(--t1)' }}><i />{loading ? 'striking' : status} · {Math.round(300 + heat * 1200).toLocaleString()}°C</span>
-            <span className="lbl" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {handleLabel && <span style={{ color: 'var(--success)' }}>● {handleLabel}</span>}
-              <span>{forged} forged</span>
-            </span>
+      <header className="fg-heading">
+        <div>
+          <h1>Problem <em>forge</em></h1>
+          <p>{handleLabel && <>{handleLabel} · </>}{forged} forged</p>
+        </div>
+        <div className="fg-heat">
+          {loading ? 'striking' : status} · {Math.round(300 + heat * 1200).toLocaleString()}°C
+          <div aria-hidden="true" className="fg-gauge">
+            <span style={{ width: `${Math.round(heat * 20) * 5}%` }} />
           </div>
-          <div style={{ display: 'flex', gap: 9 }}>
-            <div className={`fg-slot${hasPlatform ? ' set' : ' empty'}`}><span className="lbl">Platform</span><b>{PLATFORM_LABEL[platform] || '—'}</b></div>
-            <div className={`fg-slot${level ? ' set' : ''}`}><span className="lbl">Level</span><b>{level || 'any'}</b></div>
-            <div className={`fg-slot${tags.length ? ' set' : ' empty'}`}><span className="lbl">Tags</span><b>{tags.length ? tags.length : 'any'}</b></div>
-          </div>
+        </div>
+      </header>
+      <ForgeScene phase={phase} heat={heat} weapon={weapon} accent={accent} trophies={trophies}
+        className="fs-hero" />
+
+      <section className="fg-card fg-home-controls" aria-label="Problem picker">
+        <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <CtaRow ready={ready} dailyReady={ready || platform === 'leetcode'} loading={loading} onPick={onPick} onDaily={onDaily} />
+          <dl className="fg-specs">
+            <div><dt>Platform</dt><dd>{PLATFORM_LABEL[platform] || 'Select platform'}</dd></div>
+            <div><dt>Level</dt><dd>{level || (ready ? 'Any' : 'Choose level')}</dd></div>
+            <div><dt>Tags</dt><dd>{tags.length ? tags.join(' · ') : 'Any topic'}</dd></div>
+          </dl>
           {mods.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -6 }}>{mods.map(m => <span key={m} className="fg-mod">{m}</span>)}</div>}
-          <CtaRow ready={ready} loading={loading} onPick={onPick} onDaily={onDaily} />
-          {ready && !loading && (
-            <p style={{ fontSize: 11, color: 'var(--t3)', fontFamily: 'var(--mono)', textAlign: 'center', marginTop: -6, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
-              or press <kbd style={{ padding: '2px 7px', borderRadius: 5, background: 'var(--bg-press)', border: '1px solid var(--b2)', color: 'var(--t2)', fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}><CornerDownLeft size={10} />ENTER</kbd>
-            </p>
-          )}
           {!ready && hintText && <p style={{ fontSize: 12, color: 'var(--primary)', fontFamily: 'var(--mono)', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: 5, alignItems: 'center', fontWeight: 600, marginTop: -6 }}><AlertCircle size={13} strokeWidth={2} />{hintText}</p>}
         </div>
       </section>
+
+      {dailyCard}
 
       {recipes.length > 0 && onPreset && (
         <div>
           <div className="lbl" style={{ marginBottom: 9, display: 'flex', alignItems: 'center', gap: 8 }}>Quick recipes <span style={{ flex: 1, height: 1, background: 'var(--b0)' }} /></div>
           <div className="fg-recipes">
             {recipes.map(r => (
-              <button key={r.id} type="button" className="fg-recipe" onClick={() => applyRecipe(r)}>
+              <button key={r.id} type="button" className="fg-recipe" disabled={loading} onClick={() => applyRecipe(r)}>
                 <span className="ico"><r.icon size={16} strokeWidth={1.8} /></span>
                 <span style={{ minWidth: 0 }}><strong>{r.title}</strong><small>{r.sub}</small></span>
               </button>

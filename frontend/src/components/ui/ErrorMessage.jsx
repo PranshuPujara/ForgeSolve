@@ -31,9 +31,9 @@ export const ErrorMessage = ({ message, onRetry, suggestions=[], noFriendMatch=f
             style={{ width:'100%', padding:'12px', borderRadius:10, cursor:'pointer', background:'var(--primary)',
               border:'none', color:'#000', fontSize:13, fontWeight:900, transition:'all .15s cubic-bezier(0.16, 1, 0.3, 1)',
               letterSpacing:'-.01em', display:'flex', alignItems:'center', justifyContent:'center', gap:7,
-              boxShadow:'0 4px 12px rgba(0, 217, 255, 0.2)' }}
-            onMouseEnter={e=>{ e.currentTarget.style.boxShadow='0 6px 16px rgba(0, 217, 255, 0.25)'; e.currentTarget.style.transform='translateY(-2px)'; }}
-            onMouseLeave={e=>{ e.currentTarget.style.boxShadow='0 4px 12px rgba(0, 217, 255, 0.2)'; e.currentTarget.style.transform=''; }}
+              boxShadow:'0 4px 12px rgba(0, 0, 0, 0.2)' }}
+            onMouseEnter={e=>{ e.currentTarget.style.boxShadow='0 6px 16px rgba(0, 0, 0, 0.25)'; e.currentTarget.style.transform='translateY(-2px)'; }}
+            onMouseLeave={e=>{ e.currentTarget.style.boxShadow='0 4px 12px rgba(0, 0, 0, 0.2)'; e.currentTarget.style.transform=''; }}
           ><Zap size={16} strokeWidth={2.5} />Suggest one anyway</button>
         )}
         {onRetry && (

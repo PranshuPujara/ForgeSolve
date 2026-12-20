@@ -124,9 +124,9 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolv
               style={{ flex:1, padding:'12px 0', borderRadius:8, cursor:'pointer', border:'none',
                 background:'var(--primary)', color:'#000', fontSize:14, fontWeight:900,
                 letterSpacing:'-.02em', display:'flex', alignItems:'center', justifyContent:'center', gap:8, transition:'all .15s ease',
-                boxShadow:'0 4px 12px rgba(0, 217, 255, 0.2)' }}
-              onMouseEnter={e=>{ e.currentTarget.style.boxShadow='0 6px 16px rgba(0, 217, 255, 0.25)'; e.currentTarget.style.transform='translateY(-1px)'; }}
-              onMouseLeave={e=>{ e.currentTarget.style.boxShadow='0 4px 12px rgba(0, 217, 255, 0.2)'; e.currentTarget.style.transform=''; }}
+                boxShadow:'0 4px 12px rgba(0, 0, 0, 0.2)' }}
+              onMouseEnter={e=>{ e.currentTarget.style.boxShadow='0 6px 16px rgba(0, 0, 0, 0.25)'; e.currentTarget.style.transform='translateY(-1px)'; }}
+              onMouseLeave={e=>{ e.currentTarget.style.boxShadow='0 4px 12px rgba(0, 0, 0, 0.2)'; e.currentTarget.style.transform=''; }}
               onMouseDown={e=>e.currentTarget.style.transform='scale(.97)'}
               onMouseUp={e=>e.currentTarget.style.transform='translateY(-1px)'}
             ><ExternalLink size={16} strokeWidth={2.2} />{opened?'Open again':'Solve this'}</button>

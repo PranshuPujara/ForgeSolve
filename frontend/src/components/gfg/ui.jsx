@@ -55,14 +55,14 @@ export const Ring = ({ pct, size = 46, stroke = 4, color, children }) => {
   );
 };
 
-export const Btn = ({ children, variant = 'ghost', icon: Icon, style, ...rest }) => {
+export const Btn = ({ as: Tag = 'button', children, variant = 'ghost', icon: Icon, style, ...rest }) => {
   const primary = variant === 'primary';
   return (
-    <button type="button" {...rest} style={{
+    <Tag type={Tag === 'button' ? 'button' : undefined} {...rest} style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 38, padding: '8px 15px', borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: 'var(--font)',
       cursor: rest.disabled ? 'not-allowed' : 'pointer', opacity: rest.disabled ? 0.5 : 1, transition: 'all .15s ease', textDecoration: 'none',
       background: primary ? GFG : 'var(--bg-el)', color: primary ? '#06140e' : 'var(--t1)', border: `1px solid ${primary ? GFG : 'var(--b2)'}`, ...style,
-    }}>{Icon && <Icon size={14} strokeWidth={2.2} className={Icon === Loader2 ? 'anim-spin' : undefined} />}{children}</button>
+    }}>{Icon && <Icon size={14} strokeWidth={2.2} className={Icon === Loader2 ? 'anim-spin' : undefined} />}{children}</Tag>
   );
 };
 

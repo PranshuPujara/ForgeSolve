@@ -17,6 +17,19 @@ const leetcodeGraphql = require('./leetcodeGraphql');
 const PROBLEMS_CACHE_KEY = 'leetcode_problemset';
 const USER_CACHE_PREFIX = 'lc:user:';
 const STATS_CACHE_PREFIX = 'lc:stats:';
+const DAILY_CACHE_KEY = 'lc:daily';
+const inFlightDaily = new Map();
+const DAILY_QUERY = `
+  query questionOfToday {
+    activeDailyCodingChallengeQuestion {
+      date
+      question {
+        questionFrontendId title titleSlug difficulty isPaidOnly acRate
+        topicTags { name }
+      }
+    }
+  }
+`;
 
 // How long to serve the offline snapshot before retrying live sources. Longer than
 // the old 30s because requests should not block on a dead upstream every half minute.
@@ -235,8 +248,10 @@ async function fetchPageWithRetry(baseUrl, skip, limit, retries = 2, signal) {
 /**
  * Normalize an upstream LeetCode question object into ForgeSolve's canonical format.
  */
-function normalizeQuestion(q) {
-  if (!q || q.paidOnly || q.isPaidOnly) return null;
+function normalizeQuestion(q, { allowPaid = false } = {}) {
+  if (!q) return null;
+  const isPaidOnly = Boolean(q.paidOnly || q.isPaidOnly);
+  if (isPaidOnly && !allowPaid) return null;
   const qId = String(q.questionFrontendId || q.frontendQuestionId || q.questionId || '').trim();
   if (!qId || !q.titleSlug) return null;
 
@@ -261,8 +276,56 @@ function normalizeQuestion(q) {
     platform: 'leetcode',
     rating: null,
     solvedCount: 0,
-    isPaidOnly: false,
+    isPaidOnly,
   };
+}
+
+async function getDailyProblem() {
+  const date = new Date().toISOString().slice(0, 10);
+  const expiresAt = new Date(Date.parse(date) + 86400000).toISOString();
+  const cached = cache.get(DAILY_CACHE_KEY);
+  if (cached?.date === date) return cached;
+  if (inFlightDaily.has(date)) return inFlightDaily.get(date);
+
+  const request = (async () => {
+    const sources = [
+      async () => {
+        const data = await leetcodeGraphql.postQuery(DAILY_QUERY, {}, 6000);
+        return data.activeDailyCodingChallengeQuestion;
+      },
+      async () => {
+        const { data } = await axios.get(getBaseUrl() + '/daily/raw', { timeout: 20000 });
+        return data?.data?.activeDailyCodingChallengeQuestion ?? data?.activeDailyCodingChallengeQuestion ?? data;
+      },
+    ];
+
+    for (const source of sources) {
+      try {
+        const daily = await source();
+        const q = daily?.question;
+        if (daily?.date !== date || new Date().toISOString().slice(0, 10) !== date) continue;
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(q?.titleSlug ?? '')) continue;
+        const problem = normalizeQuestion(q, { allowPaid: true });
+        if (!problem) continue;
+        problem.url += '?envType=daily-question&envId=' + date;
+        if (Number.isFinite(q.acRate)) problem.accuracy = q.acRate;
+
+        const result = { problem, date, expiresAt };
+        cache.set(DAILY_CACHE_KEY, result, Math.max(1, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000)));
+        return result;
+      } catch {
+        // Try the other official-daily source; never label a pool pick as official.
+      }
+    }
+    throw createHttpError('LeetCode’s official daily challenge is temporarily unavailable.', 503);
+  })();
+
+  inFlightDaily.set(date, request);
+  try {
+    return await request;
+  } finally {
+    inFlightDaily.delete(date);
+  }
 }
 
 /**
@@ -762,6 +825,7 @@ const getUserStats = async (username) => {
 
 module.exports = {
   getAllProblems,
+  getDailyProblem,
   refreshProblems,
   getAllTags,
   getUserSolvedSlugs,

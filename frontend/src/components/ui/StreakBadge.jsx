@@ -17,7 +17,7 @@ export const StreakBadge = () => {
       textTransform:'uppercase',
       letterSpacing:'.05em',
     }}
-    onMouseEnter={e=>{ if(active) { e.currentTarget.style.boxShadow='0 2px 8px rgba(245, 158, 11, 0.15)'; e.currentTarget.style.transform='translateY(-1px)'; }}}
+    onMouseEnter={e=>{ if(active) { e.currentTarget.style.boxShadow='0 2px 8px rgba(0, 0, 0, 0.15)'; e.currentTarget.style.transform='translateY(-1px)'; }}}
     onMouseLeave={e=>{ if(active) { e.currentTarget.style.boxShadow='none'; e.currentTarget.style.transform=''; }}}
     >
       <Flame size={14} strokeWidth={2} /> {s.count}d

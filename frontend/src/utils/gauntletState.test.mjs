@@ -1,6 +1,6 @@
 // node utils/gauntletState.test.mjs   (needs "type":"module" in package.json — the Vite default)
 import assert from 'node:assert/strict';
-import { reduce, initialState, scorecard, pendingSlugs, remainingSeconds, restore, serialize } from './gauntletState.js';
+import { practiceLoop, retryLoop, reduce, initialState, scorecard, pendingSlugs, remainingSeconds, restore, serialize } from './gauntletState.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const loop = { company: 'Amazon', totalLimitMin: 75, relaxed: [], ladder: [
@@ -56,4 +56,40 @@ t('persistence: running restores, expired running becomes timeup, junk becomes i
   for (const junk of [null, undefined, 5, 'x', {}, { phase: 'running' }, { phase: 'running', slots: [], startedAt: 'no' }]) assert.equal(restore(junk, T0).phase, 'idle');
   assert.equal(serialize(initialState()), null);
 });
+t('sprint selects the medium round or falls back without changing the mock', () => {
+  const sprint = practiceLoop(loop, 'sprint');
+  assert.equal(sprint.totalLimitMin, 25);
+  assert.deepEqual(sprint.ladder.map(x => x.problem.titleSlug), ['m']);
+  assert.equal(sprint.ladder[0].slot, 1);
+  assert.equal(loop.ladder[1].slot, 2);
+  const short = practiceLoop({ ...loop, ladder: [loop.ladder[2]] }, 'sprint');
+  assert.equal(short.ladder[0].limitMin, 25);
+  assert.equal(short.ladder[0].level, 'hard');
+});
+
+t('reviews survive reload, keep a blocker on repeat misses and retire on success', () => {
+  let s = restore(started(), T0 + 80 * MIN);
+  s = reduce(s, { type: 'REFLECT', slug: 'e', blocker: 'Edge cases' });
+  s = restore(JSON.parse(JSON.stringify(serialize(reduce(s, { type: 'RESET' })))), T0);
+  const retry = retryLoop(s.reviews[0]);
+  assert.equal(retry.totalLimitMin, 15);
+  s = reduce(s, { type: 'START', loop: retry, now: T0 });
+  s = reduce(s, { type: 'ABANDON', now: T0 + MIN });
+  assert.equal(s.reviews.length, 3);
+  assert.equal(s.reviews[0].blocker, 'Edge cases');
+  s = reduce(s, { type: 'START', loop: retry, now: T0 });
+  s = reduce(s, { type: 'SOLVED', slug: 'e', now: T0 + MIN });
+  assert.equal(s.reason, 'completed');
+  assert.deepEqual(s.reviews.map(x => x.problem.titleSlug), ['m', 'h']);
+  s = reduce(s, { type: 'DISMISS', slug: 'm' });
+  assert.equal(s.reviews.length, 1);
+});
+
+t('a late manual solve cannot bypass the deadline before the next clock tick', () => {
+  const s = reduce(started(), { type: 'SOLVED', slug: 'e', now: T0 + 76 * MIN });
+  assert.equal(s.reason, 'timeup');
+  assert.equal(s.result.solvedCount, 0);
+  assert.equal(s.reviews.length, 3);
+});
+
 console.log(`\n${n} gauntlet-state tests passed`);

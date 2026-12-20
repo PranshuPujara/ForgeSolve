@@ -70,6 +70,9 @@ export const useProblemPicker = () => {
     setLoading(true); setError(null); setNoFriendMatch(false);
     try {
       const data = await getDailyProblem(filters);
+      if (filters.platform === 'leetcode' && !data.meta?.official) {
+        throw new Error('LeetCode’s official daily challenge is temporarily unavailable.');
+      }
       setProblem(data.problem); setMeta({ ...data.meta, isDaily: true, date: data.date });
     } catch (err) {
       setError(err.message); setProblem(null);

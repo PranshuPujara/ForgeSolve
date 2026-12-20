@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { storage } from '../utils/localStorage';
 import { gfgApi, gfgErrorMessage } from '../services/gfgApi';
-import { reduce, initialState, restore, serialize, pendingSlugs, remainingSeconds } from '../utils/gauntletState';
+import { reduce, practiceLoop, retryLoop, restore, serialize, pendingSlugs, remainingSeconds } from '../utils/gauntletState';
 
 const KEY = 'gfg_gauntlet';
 
@@ -31,16 +31,35 @@ export function useGauntlet({ handle, onSolved } = {}) {
     const slot = s.phase === 'running' && s.slots.find((x) => x.problem.titleSlug === slug && x.status === 'pending');
     if (!slot) return;
     const t = Date.now();
+    if (at != null && at < s.startedAt) return;
+    if (Math.min(at ?? t, t) >= s.deadline) {
+      dispatch({ type: 'TICK', now: t });
+      return;
+    }
     dispatch({ type: 'SOLVED', slug, at: at ?? t, now: t, manual });
-    if (cb) cb(slot.problem, { seconds: Math.max(1, Math.round(((at ?? t) - s.startedAt) / 1000)), manual: !!manual });
+    if (cb) cb(slot.problem, { seconds: Math.max(1, Math.round((Math.min(at ?? t, t) - s.startedAt) / 1000)), manual: !!manual });
   }, []);
 
-  const start = useCallback(async (company) => {
-    setBuilding(true); setError('');
-    try { const loop = await gfgApi.gauntlet(company, live.current.handle || undefined); const t = Date.now(); setNow(t); dispatch({ type: 'START', loop, now: t }); }
-    catch (e) { setError(gfgErrorMessage(e, 'Could not build a loop.')); }
-    finally { setBuilding(false); }
+  const launch = useCallback(loop => {
+    const t = Date.now();
+    setNow(t);
+    setError('');
+    dispatch({ type: 'START', loop, now: t });
   }, []);
+
+  const start = useCallback(async (company, mode = 'mock') => {
+    if (live.current.state.phase === 'running' || building) return;
+    setBuilding(true);
+    setError('');
+    try {
+      const loop = await gfgApi.gauntlet(company, live.current.handle || undefined);
+      launch(practiceLoop(loop, mode));
+    } catch (e) {
+      setError(gfgErrorMessage(e, 'Could not build a loop.'));
+    } finally {
+      setBuilding(false);
+    }
+  }, [building, launch]);
 
   /* acceptance watcher */
   const running = state.phase === 'running';
@@ -55,7 +74,7 @@ export function useGauntlet({ handle, onSolved } = {}) {
       if (!slugs.length) return;
       try {
         setWatch((w) => ({ ...w, state: 'watching', msg: '' }));
-        const r = await gfgApi.gauntletCheck(handle, slugs, Math.floor(s.startedAt / 1000) - 60);
+        const r = await gfgApi.gauntletCheck(handle, slugs, Math.ceil(s.startedAt / 1000));
         if (stop) return;
         fails = 0;
         for (const slug of slugs) { const x = r.results && r.results[slug]; if (x && x.solved) solveSlot(slug, x.submittedAt ? x.submittedAt * 1000 : undefined, false); }
@@ -72,7 +91,11 @@ export function useGauntlet({ handle, onSolved } = {}) {
 
   return {
     state, now, building, error, watch, remaining: remainingSeconds(state, now),
-    start, markSolved: (slug) => solveSlot(slug, undefined, true),
-    abandon: () => dispatch({ type: 'ABANDON', now: Date.now() }), reset: () => dispatch({ type: 'RESET' }),
+    start,
+    retry: item => launch(retryLoop(item)),
+    reflect: (slug, blocker) => dispatch({ type: 'REFLECT', slug, blocker }),
+    dismiss: slug => dispatch({ type: 'DISMISS', slug }),
+    markSolved: (slug) => solveSlot(slug, undefined, true),
+    abandon: () => dispatch({ type: 'ABANDON', now: Date.now() }), reset: () => { setError(''); dispatch({ type: 'RESET' }); },
   };
 }

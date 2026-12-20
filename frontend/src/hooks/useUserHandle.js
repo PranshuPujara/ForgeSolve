@@ -25,8 +25,7 @@ export const useUserHandle = () => {
   const [statsLoading, setStatsLoading] = useState(false);
   const [status,       setStatus]       = useState(() => {
     const h = storage.get(CF_HANDLE_KEY, '');
-    const s = storage.get(CF_SOLVED_KEY, []);
-    return (h && s.length > 0) ? 'ok' : 'idle';
+    return h ? 'ok' : 'idle';
   });
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -38,8 +37,7 @@ export const useUserHandle = () => {
   const [lcStatsLoading, setLcStatsLoading] = useState(false);
   const [lcStatus,       setLcStatus]       = useState(() => {
     const h = storage.get(LC_HANDLE_KEY, '');
-    const s = storage.get(LC_SOLVED_KEY, []);
-    return (h && s.length > 0) ? 'ok' : 'idle';
+    return h ? 'ok' : 'idle';
   });
   const [lcError, setLcError] = useState('');
 

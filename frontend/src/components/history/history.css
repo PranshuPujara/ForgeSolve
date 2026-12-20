@@ -1,0 +1,23 @@
+.history-page { display: grid; gap: 16px; color: var(--t1); }
+.history-toolbar { display: flex; flex-wrap: wrap; gap: 12px; }
+.history-search { flex: 1 1 240px; }
+.history-filter { flex: 0 1 180px; }
+.history-label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 600; color: var(--t2); }
+.history-toolbar input, .history-toolbar select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--b1); border-radius: 9px; background: var(--bg-card); color: var(--t1); font: 14px var(--font); }
+.history-toolbar input:focus-visible, .history-toolbar select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.history-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font: 12px/1.5 var(--mono); color: var(--t3); }
+.history-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--b1); }
+.history-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 15px 0; border-bottom: 1px solid var(--b0); }
+.history-item { min-width: 0; flex: 1 1 190px; }
+.history-source { display: block; margin-bottom: 5px; color: var(--primary); font: 600 11px var(--mono); }
+.history-item strong { display: block; overflow-wrap: anywhere; font: 600 14px/1.45 var(--mono); color: var(--t1); }
+.history-actions, .history-clear { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.history-page button, .history-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--b1); border-radius: 8px; background: var(--bg-card); color: var(--t2); font: 600 13px var(--font); text-decoration: none; cursor: pointer; }
+.history-actions button { color: var(--primary); border-color: var(--selection); }
+.history-page button:hover, .history-actions a:hover { background: var(--bg-hover); color: var(--t1); }
+.history-clear { justify-content: flex-end; color: var(--t2); font-size: 13px; }
+.history-clear .history-danger { color: var(--error); border-color: var(--error); }
+.history-empty { display: grid; justify-items: start; gap: 10px; padding: 28px 20px; border: 1px solid var(--b1); border-radius: 12px; background: var(--bg-card); color: var(--t2); }
+.history-empty strong { color: var(--t1); }
+.history-empty p { font-size: 13px; line-height: 1.5; }
+@media (max-width: 480px) { .history-filter { flex: 1 1 100%; } .history-list li { gap: 8px; } }

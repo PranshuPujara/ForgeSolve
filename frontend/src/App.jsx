@@ -10,7 +10,7 @@ import { TagSelector } from './components/filters/TagSelector';
 import { FilterModeSelector, filterModeLabel } from './components/filters/FilterModeSelector';
 import { FriendMatchNote } from './components/filters/FriendMatchNote';
 import { FriendsPanel } from './components/friends/FriendsPanel';
-import { HandlePanel } from './components/handle/HandlePanel';
+import { HandlePanel, ProfileNav, profileAccounts } from './components/handle/HandlePanel';
 import { ProblemCard } from './components/problem/ProblemCard';
 import { HistoryPanel } from './components/history/HistoryPanel';
 
@@ -23,7 +23,9 @@ import { useForgeSession } from './hooks/useForgeSession';
 import { useArmory } from './hooks/useArmory';
 import { useGfgHandle } from './hooks/useGfgHandle';
 import { useGfgPotd } from './hooks/useGfgPotd';
+import { LeetCodePotd } from './components/discover/LeetCodePotd';
 import { useGfgInsights } from './hooks/useGfgInsights';
+import { mmss } from './utils/gfgFormat';
 import { useGauntlet } from './hooks/useGauntlet';
 import { gfgApi } from './services/gfgApi';
 import { PotdHub, CompanyPicker, GfgInsightsPanel, GauntletPanel } from './components/gfg';
@@ -54,11 +56,11 @@ const useReady = (platform, minRating, maxRating, difficulty) => {
 /* ── Logo — clean geometric mark ───────────────── */
 const Logo = ({ size = 28 }) => (
   <img
-    src="/SolveForge_logo.png"
+    src="/forgesolve-brand.png"
     alt="SolveForge logo"
     width={size}
     height={size}
-    style={{ borderRadius: Math.max(8, Math.floor(size * 0.22)), objectFit: 'cover' }}
+    style={{ display: 'block', flexShrink: 0, borderRadius: Math.max(8, Math.floor(size * 0.22)), objectFit: 'cover' }}
   />
 );
 
@@ -84,7 +86,7 @@ const Section = memo(({ title, children, badge, icon: Icon, defaultOpen = true }
         transition: 'all 0.15s ease',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {Icon && <Icon size={14} strokeWidth={2} color="var(--primary)" style={{ opacity: 0.85, flexShrink: 0 }} />}
+          {Icon && <Icon size={14} strokeWidth={2} color="var(--t2)" style={{ opacity: 0.85, flexShrink: 0 }} />}
           <span style={{
             fontSize: 12.5,
             fontWeight: 700,
@@ -170,13 +172,25 @@ export default function App() {
   const armory = useArmory();
 
   const gfg = useGfgHandle();
+  const accounts = profileAccounts(userHandle, gfg);
+  const [profileId, setProfileId] = useState(null);
+  const profile = accounts.find(a => a.id === profileId)
+    || accounts.find(a => a.id === platform && a.status === 'ok')
+    || accounts.find(a => a.status === 'ok')
+    || accounts.find(a => a.id === platform)
+    || accounts[0];
+  function selectProfile(id) {
+    setProfileId(id);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }
+  const connectedCount = accounts.filter(account => account.status === 'ok').length;
   const [gfgFilters, setGfgFilters] = useState({ excludeSolved: false, onlySolved: false });
   const [gfgCompanies, setGfgCompanies] = useState([]);
   const [gfgTargets, setGfgTargets] = useState(() => storage.get('gfg_targets', []));
   const [gfgCompanyList, setGfgCompanyList] = useState([]);
   useEffect(() => { storage.set('gfg_targets', gfgTargets); }, [gfgTargets]);
   useEffect(() => {
-    gfgApi.companies(12).then(d => setGfgCompanyList(d?.companies || [])).catch(() => {});
+    gfgApi.companies(200).then(d => setGfgCompanyList(d?.companies || [])).catch(() => {});
   }, []);
   const toggleTarget = useCallback((c) => {
     setGfgTargets(t => t.some(x => x.toLowerCase() === c.toLowerCase())
@@ -251,6 +265,7 @@ export default function App() {
 
   const changePlatform = useCallback(p => {
     setPlatform(p); setTags([]); setDifficulty(null); setFilterMode('none'); clear();
+    if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [clear]);
 
   const changeDifficulty = useCallback(vals => {
@@ -294,27 +309,37 @@ export default function App() {
   const handlePick = useCallback(() => {
     if (ready) { setReattemptId(null); pick(buildPayload()); }
   }, [ready, pick, buildPayload]);
-  const handleDaily = useCallback(() => { if (ready) fetchDaily(buildPayload()); }, [ready, fetchDaily, buildPayload]);
+  const handleDaily = useCallback(() => {
+    if (platform === 'leetcode') fetchDaily({ platform });
+    else if (ready) fetchDaily(buildPayload());
+  }, [platform, ready, fetchDaily, buildPayload]);
   const handleSuggestAnyway = useCallback(() => {
     if (ready) pick({ ...buildPayload(), ignoreFilterMode: true });
   }, [ready, pick, buildPayload]);
 
   useEffect(() => {
     const fn = e => {
-      if (e.key === 'Enter' && !e.target.matches('input,textarea') && ready && !loading)
-        handlePick();
+      if (activePanel !== 'discover' || !ready || loading || e.defaultPrevented) return;
+      if (e.key !== 'Enter' || e.repeat || e.isComposing) return;
+      if (e.target.isContentEditable || e.target.closest('input, textarea, select, button, a, [role="button"]')) return;
+      handlePick();
     };
     window.addEventListener('keydown', fn);
     return () => window.removeEventListener('keydown', fn);
-  }, [handlePick, ready, loading]);
+  }, [activePanel, handlePick, ready, loading]);
 
   // Scroll main back to top when panel switches — stable reference via useCallback
+  useEffect(() => {
+    if (activePanel === 'gauntlet' && mainRef.current) mainRef.current.scrollTop = 0;
+  }, [activePanel, gauntlet.state.phase]);
+
   const switchPanel = useCallback((p) => {
+    setProfileId(p === 'profile' ? profile.id : null);
     setActivePanel(p);
     if (mainRef.current) mainRef.current.scrollTop = 0;
     // Keep sidebar open on mobile — let user close it manually with menu button
     // This allows smooth navigation between Discover, Profile, and History without sidebar closing
-  }, []);
+  }, [profile.id]);
 
   // ── Re-attempt: switch to Discover, show banner, fetch the specific problem ──
   const handleReattempt = useCallback((historyId) => {
@@ -361,6 +386,22 @@ export default function App() {
       ? (gfg.isConnected ? `@${gfg.handle}` : null)
       : (userHandle.status === 'ok' ? `@${userHandle.handle}` : null);
 
+  const solvedMode = onlyActive ? 'solved' : excludeActive ? 'unsolved' : 'all';
+
+  function changeSolvedMode(mode) {
+    const exclude = mode === 'unsolved';
+    const only = mode === 'solved';
+    if (platform === 'gfg') {
+      setGfgFilters({ excludeSolved: exclude, onlySolved: only });
+    } else if (platform === 'leetcode') {
+      setLcExcludeSolved(exclude);
+      setLcShowOnlySolved(only);
+    } else {
+      setExcludeSolved(exclude);
+      setShowOnlySolved(only);
+    }
+  }
+
   const loadGfgProblem = useCallback((p) => {
     setPlatform('gfg');
     setActivePanel('discover');
@@ -371,7 +412,7 @@ export default function App() {
   const startLoopFor = useCallback((company) => {
     setPlatform('gfg');
     setActivePanel('gauntlet');
-    gauntlet.start(company);
+    if (gauntlet.state.phase !== 'running') gauntlet.start(company);
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [gauntlet]);
 
@@ -380,6 +421,29 @@ export default function App() {
     <div style={{ padding: '4px 18px 24px' }}>
       <Section title="Platform">
         <PlatformSelector value={platform} onChange={changePlatform} />
+        {hasPlatform && activeHandle && (
+          <>
+            <fieldset className="solved-filter">
+              <legend>Solve status</legend>
+              <div>
+                {['All', 'Unsolved', 'Solved'].map(label => {
+                  const mode = label.toLowerCase();
+                  return (
+                    <label key={mode}>
+                      <input type="radio" name="solve-status" value={mode}
+                        checked={solvedMode === mode} onChange={() => changeSolvedMode(mode)} />
+                      <span>{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {(onlyActive || excludeActive) && platform === 'leetcode' &&
+              <small className="solved-note">Based on recent accepted submissions only.</small>}
+            {(onlyActive || excludeActive) && platform === 'gfg' && gfg.listComplete === false &&
+              <small className="solved-note">Only publicly visible solves are included.</small>}
+          </>
+        )}
       </Section>
       <Section title={platform === 'codeforces' ? 'Rating Range' : 'Difficulty'} badge={diffBadge}>
         <DifficultySelector
@@ -449,14 +513,10 @@ export default function App() {
         <div className="nav-divider">Menu</div>
         {[
           { id: 'discover', label: 'Discover', Icon: Compass },
-          { id: 'gauntlet', label: 'Gauntlet', Icon: Swords },
+          { id: 'gauntlet', label: 'Gauntlet', Icon: Swords, badge: gauntlet.state.phase === 'running' ? 'Live' : null },
           {
             id: 'profile', label: 'My Profile', Icon: User,
-            badge: platform === 'leetcode'
-              ? (userHandle.lcStatus === 'ok' ? `@${userHandle.lcHandle} • ${userHandle.lcSolvedCount} AC` : null)
-              : platform === 'gfg'
-                ? (gfg.isConnected ? `@${gfg.handle} • ${gfg.solvedCount} AC` : null)
-                : (userHandle.status === 'ok' ? `@${userHandle.handle} • ${userHandle.solvedCount} AC` : null)
+            badge: connectedCount ? `${connectedCount} connected` : null
           },
           {
             id: 'history', label: 'History', Icon: History,
@@ -468,6 +528,7 @@ export default function App() {
             type="button"
             onClick={() => switchPanel(item.id)}
             className={`nav-item ${activePanel === item.id ? 'active' : ''}`}
+              aria-current={activePanel === item.id ? 'page' : undefined}
           >
             <item.Icon size={16} strokeWidth={1.8} />
             <span className="nav-item-label">{item.label}</span>
@@ -483,16 +544,7 @@ export default function App() {
         </div>
 
         <div className="hide-on-mobile" style={{ display: activePanel === 'profile' ? 'block' : 'none', padding: '0 18px 24px' }}>
-          <div style={{ paddingTop: 4, paddingBottom: 14 }}>
-            <HandlePanel
-              hook={userHandle}
-              activePlatform={platform}
-              excludeSolved={excludeSolved} onExcludeChange={setExcludeSolved}
-              showOnlySolved={showOnlySolved} onShowOnlyChange={setShowOnlySolved}
-              lcExcludeSolved={lcExcludeSolved} onLcExcludeChange={setLcExcludeSolved}
-              lcShowOnlySolved={lcShowOnlySolved} onLcShowOnlyChange={setLcShowOnlySolved}
-            />
-          </div>
+          <ProfileNav accounts={accounts} selected={profile.id} onSelect={selectProfile} />
         </div>
 
         <div className="hide-on-mobile" style={{ display: activePanel === 'history' ? 'block' : 'none', padding: '0 18px 24px' }}>
@@ -539,7 +591,7 @@ export default function App() {
           }}
         >
           <Logo size={26} />
-          <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-.04em', color: 'var(--primary)' }}>ForgeSolve</span>
+          <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-.04em', color: 'var(--t1)' }}>ForgeSolve</span>
           <span className="hide-on-mobile" style={{
             fontSize: 10, fontFamily: 'var(--mono)', padding: '3px 8px', borderRadius: 4,
             background: 'rgba(74, 74, 78, 0.23)', color: 'rgba(150, 150, 150, 0.7)', 
@@ -561,7 +613,7 @@ export default function App() {
                 color: activePanel === 'profile' ? 'var(--orange)' : 'var(--t1)',
                 transition: 'all .2s cubic-bezier(0.16, 1, 0.3, 1)',
                 fontWeight: 800,
-                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(251, 146, 60, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
+                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(0, 0, 0, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
               }}
               onMouseEnter={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--orange)'; e.currentTarget.style.color = 'var(--orange)'; e.currentTarget.style.transform = 'translateY(-1px)'; } }}
               onMouseLeave={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--b1)'; e.currentTarget.style.color = 'var(--t1)'; e.currentTarget.style.transform = ''; } }}
@@ -574,7 +626,7 @@ export default function App() {
               </span>
             </button>
           )}
-          {platform !== 'leetcode' && userHandle.status === 'ok' && (
+          {platform === 'codeforces' && userHandle.status === 'ok' && (
             <button type="button"
               className="hide-on-mobile"
               onClick={() => { if (typeof switchPanel === 'function') switchPanel('profile'); else setActivePanel('profile'); }}
@@ -586,9 +638,9 @@ export default function App() {
                 color: activePanel === 'profile' ? 'var(--primary)' : 'var(--t1)',
                 transition: 'all .2s cubic-bezier(0.16, 1, 0.3, 1)',
                 fontWeight: 800,
-                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(0, 217, 255, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
+                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(0, 0, 0, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
               }}
-              onMouseEnter={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 217, 255, 0.15)'; } }}
+              onMouseEnter={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)'; } }}
               onMouseLeave={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--b1)'; e.currentTarget.style.color = 'var(--t1)'; e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 2px 5px rgba(0,0,0,0.2)'; } }}
               onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.96)'; }}
               onMouseUp={e => { e.currentTarget.style.transform = activePanel !== 'profile' ? 'translateY(-1px)' : ''; }}
@@ -676,12 +728,12 @@ export default function App() {
           className="main-pad-mobile"
           style={{
             flex: 1, height: '100%', overflowY: 'auto', overflowX: 'hidden',
-            background: 'var(--bg)',
+            backgroundColor: 'var(--bg)',
             WebkitTapHighlightColor: 'transparent',
             WebkitUserSelect: 'none',
           }}
         >
-          <div style={{
+          <div className={activePanel === 'discover' ? 'discover-content' : undefined} style={{
             maxWidth: 680, width: '100%', margin: '0 auto',
             padding: '32px 28px 56px',
             display: 'flex', flexDirection: 'column', gap: 20, minHeight: '100%',
@@ -691,14 +743,11 @@ export default function App() {
             {activePanel === 'discover' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} className="panel-in">
 
-                {platform === 'gfg' && showHero && (
-                  <PotdHub
-                    potd={potd}
-                    handle={gfg.isConnected ? gfg.handle : ''}
-                    onForge={loadGfgProblem}
-                  />
+                {gauntlet.state.phase === 'running' && (
+                  <button type="button" className="gt-return" onClick={() => switchPanel('gauntlet')}>
+                    <Swords size={16} /> Return to Gauntlet <span>{mmss(gauntlet.remaining)} left</span>
+                  </button>
                 )}
-
                 <ForgeConsole
                   compact={!showHero}
                   platform={platform}
@@ -719,6 +768,19 @@ export default function App() {
                   onDaily={handleDaily}
                   onPreset={applyPreset}
                   armory={armory.items}
+                  dailyCard={platform === 'gfg' ? (
+                    <PotdHub
+                      potd={potd}
+                      handle={gfg.isConnected ? gfg.handle : ''}
+                      onForge={loadGfgProblem}
+                    />
+                  ) : platform === 'leetcode' ? (
+                    <LeetCodePotd
+                      handle={userHandle.lcStatus === 'ok' ? userHandle.lcHandle : ''}
+                      solvedSlugs={userHandle.lcSolvedSlugs}
+                      onForge={loadProblem}
+                    />
+                  ) : null}
                 />
 
                 {/* Re-attempt banner — shown when retrying a problem from history */}
@@ -792,14 +854,6 @@ export default function App() {
             {/* ── GAUNTLET panel ── */}
             {activePanel === 'gauntlet' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} className="panel-in">
-                <div>
-                  <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.03em', color: 'var(--green)', marginBottom: 6 }}>
-                    Company Gauntlet
-                  </h2>
-                  <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6 }}>
-                    A timed three-round GeeksforGeeks loop (Easy → Medium → Hard) tailored for placement prep.
-                  </p>
-                </div>
                 <GauntletPanel
                   g={gauntlet}
                   companies={gfgCompanyList}
@@ -813,26 +867,7 @@ export default function App() {
             {/* ── PROFILE panel ── */}
             {activePanel === 'profile' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} className="panel-in">
-                <div>
-                  <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.03em', color: 'var(--primary)', marginBottom: 6 }}>
-                    My Profile
-                  </h2>
-                  <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6 }}>
-                    Connect your Codeforces, LeetCode, and GeeksforGeeks handles to track progress and personalize problem discovery.
-                  </p>
-                </div>
-                <HandlePanel
-                  hook={userHandle}
-                  activePlatform={platform}
-                  excludeSolved={excludeSolved} onExcludeChange={setExcludeSolved}
-                  showOnlySolved={showOnlySolved} onShowOnlyChange={setShowOnlySolved}
-                  lcExcludeSolved={lcExcludeSolved} onLcExcludeChange={setLcExcludeSolved}
-                  lcShowOnlySolved={lcShowOnlySolved} onLcShowOnlyChange={setLcShowOnlySolved}
-                  gfg={gfg}
-                  gfgFilters={gfgFilters}
-                  onGfgFilters={setGfgFilters}
-                />
-                {gfg.isConnected && (
+                <HandlePanel accounts={accounts} account={profile} onSelect={selectProfile}>
                   <GfgInsightsPanel
                     insights={insights}
                     targets={gfgTargets}
@@ -840,7 +875,7 @@ export default function App() {
                     onStartGauntlet={startLoopFor}
                     onForge={loadGfgProblem}
                   />
-                )}
+                </HandlePanel>
               </div>
             )}
 
@@ -848,11 +883,11 @@ export default function App() {
             {activePanel === 'history' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }} className="panel-in">
                 <div>
-                  <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.03em', color: 'var(--primary)', marginBottom: 6 }}>
+                  <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.03em', color: 'var(--t1)', marginBottom: 6 }}>
                     History
                   </h2>
                   <p style={{ fontSize: 13, color: 'var(--t3)', lineHeight: 1.6 }}>
-                    Problems ForgeSolve has shown you. Click any item to dive into it.
+                    Find a problem you discovered and give it another try.
                   </p>
                 </div>
                 <HistoryPanel onClear={() => setHistKey(k => k + 1)} onReattempt={handleReattempt} forceOpen />
@@ -912,7 +947,7 @@ export default function App() {
             const histCount = item.id === 'history'
               ? (() => { const h = storage.get('history', []); return h.length; })()
               : 0;
-            const showHandleDot = item.id === 'profile' && userHandle.status === 'ok';
+            const showHandleDot = item.id === 'profile' && connectedCount > 0;
             return (
               <button
                 key={item.id}

@@ -2,7 +2,7 @@ const express = require('express');
 const router  = express.Router();
 
 const { getAllProblems: getCFProblems }  = require('../services/codeforcesService');
-const { getAllProblems: getLCProblems }  = require('../services/leetcodeService');
+const { getAllProblems: getLCProblems, getDailyProblem: getLCDaily } = require('../services/leetcodeService');
 const { getAllProblems: getGFGProblems } = require('../services/gfgService');
 const { getFriendsStatus }              = require('../services/friendsService');
 const { filterProblems }                = require('../utils/filterEngine');
@@ -219,7 +219,7 @@ router.post('/reattempt', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-/* ── POST /daily — deterministic daily problem ── */
+/* ── POST /daily — official daily challenge where available ── */
 router.post('/daily', async (req, res, next) => {
   try {
     const { platform = 'codeforces', tags = [], minRating = 1000, maxRating = 1800, difficulty } = req.body;
@@ -227,6 +227,10 @@ router.post('/daily', async (req, res, next) => {
       const gfg = require('../services/gfgService');
       const d = await gfg.getDailyProblem();
       return res.json({ problem: d.problem, date: d.date, meta: { platform, fallback: d.fallback, expiresAt: d.expiresAt } });
+    }
+    if (platform === 'leetcode') {
+      const { problem, date, expiresAt } = await getLCDaily();
+      return res.json({ problem, date, meta: { platform, official: true, expiresAt } });
     }
     const problems = await loadProblems(platform);
     if (!problems) return res.status(400).json({ error: `Unknown platform: ${platform}` });
