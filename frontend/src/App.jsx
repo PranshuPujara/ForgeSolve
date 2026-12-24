@@ -17,7 +17,7 @@ import { HistoryPanel } from './components/history/HistoryPanel';
 import { StreakBadge } from './components/ui/StreakBadge';
 import { SmartModeToggle } from './components/ui/SmartModeToggle';
 import { ErrorMessage } from './components/ui/ErrorMessage';
-import { ForgeConsole } from './components/discover/ForgeConsole';
+import { ForgeConsole, QuickRecipes } from './components/discover/ForgeConsole';
 import { ForgeStagePanel } from './components/discover/ForgeStagePanel';
 import { useForgeSession } from './hooks/useForgeSession';
 import { useArmory } from './hooks/useArmory';
@@ -227,6 +227,11 @@ export default function App() {
       weapon: r.weapon, grade: r.grade, seconds: r.seconds,
     }),
   });
+  const openCurrentProblem = () => {
+    if (!problem?.url) return;
+    window.open(problem.url, '_blank', 'noopener,noreferrer');
+    if (forge.status === 'idle') forge.start();
+  };
 
   useEffect(() => {
     storage.set('filters', { platform, tags, minRating, maxRating, difficulty, filterMode, smartMode });
@@ -369,7 +374,8 @@ export default function App() {
   const applyPreset = useCallback(({ vals, tags: presetTags }) => {
     changeDifficulty(vals);
     setTags(presetTags);
-  }, [changeDifficulty]);
+    if (platform === 'codeforces') setSmartMode(false);
+  }, [changeDifficulty, platform]);
   const excludeActive = platform === 'leetcode'
     ? lcExcludeSolved && userHandle.lcStatus === 'ok'
     : platform === 'gfg'
@@ -827,6 +833,10 @@ export default function App() {
                   )}
                   {!loading && !error && problem && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <div className="forge-problem-shortcut">
+                        <span><small>Current problem</small><strong>{problem.name}</strong></span>
+                        <button type="button" disabled={!problem.url} onClick={openCurrentProblem}>{forge.status === 'idle' ? 'Solve this' : 'Open again'}</button>
+                      </div>
                       <ForgeStagePanel
                         problem={problem}
                         session={forge}
@@ -840,6 +850,8 @@ export default function App() {
                         problem={problem} meta={meta}
                         onPickAgain={handlePick}
                         onSolveStart={forge.start}
+                        isOpened={forge.status !== 'idle'}
+                        onOpenProblem={openCurrentProblem}
                         userSolvedIds={userHandle.status === 'ok' ? userHandle.solvedIds : null}
                         userHandle={userHandle.status === 'ok' ? userHandle.handle : null}
                         lcSolvedSlugs={userHandle.lcStatus === 'ok' ? userHandle.lcSolvedSlugs : null}
@@ -848,6 +860,18 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                {!showHero && (
+                  <QuickRecipes
+                    compact platform={platform} minRating={minRating} maxRating={maxRating}
+                    difficulty={difficulty} tags={tags} smartMode={smartMode && platform === 'codeforces'}
+                    mods={[
+                      platform === 'codeforces' && filterMode !== 'none' && filterModeLabel(filterMode),
+                      smartMode && platform === 'codeforces' && 'smart',
+                      excludeActive && 'skip solved', onlyActive && 'only solved',
+                    ].filter(Boolean)}
+                    loading={loading} onPreset={applyPreset}
+                  />
+                )}
               </div>
             )}
 

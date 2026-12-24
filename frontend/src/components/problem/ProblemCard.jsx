@@ -17,7 +17,7 @@ const CountUp = ({ target }) => {
 
 const PLAT_COLOR = { codeforces:'var(--blue)', leetcode:'var(--orange)', gfg:'var(--green)' };
 
-export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolvedIds, userHandle, lcSolvedSlugs, gfgSolvedSlugs }) => {
+export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, onOpenProblem, isOpened, userSolvedIds, userHandle, lcSolvedSlugs, gfgSolvedSlugs }) => {
   const [opened,  setOpened]  = useState(false);
   const [copied,  setCopied]  = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -40,6 +40,7 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolv
         : false;
 
   const handleOpen = () => {
+    if (onOpenProblem) { onOpenProblem(); return; }
     window.open(problem.url,'_blank','noopener,noreferrer');
     if(!opened){
       setOpened(true);
@@ -129,7 +130,7 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, userSolv
               onMouseLeave={e=>{ e.currentTarget.style.boxShadow='0 4px 12px rgba(0, 0, 0, 0.2)'; e.currentTarget.style.transform=''; }}
               onMouseDown={e=>e.currentTarget.style.transform='scale(.97)'}
               onMouseUp={e=>e.currentTarget.style.transform='translateY(-1px)'}
-            ><ExternalLink size={16} strokeWidth={2.2} />{opened?'Open again':'Solve this'}</button>
+            ><ExternalLink size={16} strokeWidth={2.2} />{(isOpened ?? opened)?'Open again':'Solve this'}</button>
 
             <button type="button" onClick={onPickAgain}
               style={{ padding:'12px 17px', borderRadius:8, cursor:'pointer', background:'var(--bg-el)',

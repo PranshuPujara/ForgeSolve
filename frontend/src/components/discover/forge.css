@@ -163,6 +163,24 @@
 @media (max-width:480px){.fg-reveal{flex-wrap:wrap}}
 .fg-recipe:disabled { opacity: .65; cursor: wait; }
 .fg-recipe small { font-size: 11px; line-height: 1.45; }
+.fg-recipes-title { margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.fg-recipes-title span { flex: 1; height: 1px; background: var(--b0); }
+.fg-recipes-note { color: var(--t3); font-size: 12px; line-height: 1.5; margin: 0 0 6px; }
+.fg-recipe[aria-pressed="true"] { background: var(--primary-bg); border-color: var(--selection); }
+.fg-recipe[aria-pressed="true"] .ico { color: var(--primary); }
+.fg-recipe-active { margin-left: auto; flex-shrink: 0; color: var(--primary); font: 600 10px var(--mono); }
+.fg-recipe-details { border: 1px solid var(--b1); border-radius: 10px; padding: 0 14px; background: var(--bg-card); }
+.fg-recipe-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; font-size: 13px; }
+.fg-recipe-details summary::after { content: '+'; margin-left: auto; color: var(--primary); font-size: 18px; }
+.fg-recipe-details[open] summary::after { content: '−'; }
+.fg-recipe-details[open] { padding-bottom: 10px; }
+.fg-recipe-details summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.forge-problem-shortcut { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--b1); border-radius: 10px; background: var(--bg-card); }
+.forge-problem-shortcut span { min-width: 0; }
+.forge-problem-shortcut small { display: block; color: var(--t3); font: 11px var(--mono); margin-bottom: 4px; }
+.forge-problem-shortcut strong { display: block; color: var(--t1); font-size: 14px; overflow-wrap: anywhere; }
+.forge-problem-shortcut button { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary); color: #24160c; font-weight: 700; cursor: pointer; }
+.forge-problem-shortcut button:disabled { opacity: .5; cursor: not-allowed; }
 .fg-compact { overflow-wrap: anywhere; }
 /* Preserve room for the picker below Tetsuji on short screens. */
 .fs-scene.fs-hero { max-height: clamp(120px, calc(100dvh - 340px), 390px); }

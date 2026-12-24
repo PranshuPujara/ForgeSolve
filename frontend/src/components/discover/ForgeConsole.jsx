@@ -4,6 +4,7 @@ import { filterModeLabel } from '../filters/FilterModeSelector';
 import { ForgeScene } from '../forge/ForgeScene';
 import { ArmoryRack } from '../forge/ArmoryRack';
 import { weaponFor } from '../forge/geometry';
+import { recipeMatches } from './recipeMatch';
 import './forge.css';
 
 /* ── static config ─────────────────────────────── */
@@ -31,6 +32,35 @@ const RECIPES = {
 };
 
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+export function QuickRecipes({ platform, minRating, maxRating, difficulty, tags, smartMode, mods = [], loading, onPreset, compact }) {
+  const recipes = RECIPES[platform] || [];
+  if (!recipes.length || !onPreset) return null;
+  const matches = recipe => recipeMatches(recipe, { platform, minRating, maxRating, difficulty, tags, smartMode });
+  const content = <>
+    <p className="fg-recipes-note">
+      {smartMode && platform === 'codeforces'
+        ? 'Choosing a recipe turns off Smart Mode so its rating range applies. Other filters stay on.'
+        : 'Sets level and topics. Your other filters stay on.'}
+    </p>
+    {mods.length > 0 && <p className="fg-recipes-note">Still active: {mods.filter(m => m !== 'smart').join(' · ') || 'none after selection'}</p>}
+    <div className="fg-recipes">
+      {recipes.map(r => (
+        <button key={r.id} type="button" className="fg-recipe" aria-pressed={matches(r)}
+          disabled={loading} onClick={() => onPreset({ vals: r.vals, tags: [...r.tags] })}>
+          <span className="ico"><r.icon size={16} strokeWidth={1.8} /></span>
+          <span style={{ minWidth: 0 }}><strong>{r.title}</strong><small>{r.sub}</small></span>
+          {matches(r) && <span className="fg-recipe-active">Selected</span>}
+        </button>
+      ))}
+    </div>
+  </>;
+  if (compact) return <details className="fg-recipe-details"><summary>Quick recipes</summary>{content}</details>;
+  return <section aria-label="Quick recipes">
+    <div className="lbl fg-recipes-title">Quick recipes <span /></div>
+    {content}
+  </section>;
+}
 
 /* ── CTA row (shared by hero + compact) ────────── */
 const CtaRow = ({ ready, dailyReady, loading, onPick, onDaily }) => (
@@ -72,6 +102,7 @@ export function ForgeConsole({
   const status = !ready ? 'cold' : heat >= 0.9 ? 'molten' : 'hot';
   const forged = armory.length;
   const hot = `color-mix(in srgb, ${accent} ${Math.max(Math.round(heat * 100), 12)}%, var(--t2))`;
+  const recipeProps = { platform, minRating, maxRating, difficulty, tags, smartMode, mods, loading, onPreset };
 
   /* ── compact bar (a problem is on screen) ── */
   if (compact) {
@@ -96,12 +127,6 @@ export function ForgeConsole({
   }
 
   /* ── hero ── */
-  const recipes = RECIPES[platform] || [];
-  const applyRecipe = r => {
-    if (!onPreset) return;
-    const vals = r.random ? { difficulty: ['easy', 'medium', 'hard'][Math.floor(Math.random() * 3)] } : r.vals;
-    onPreset({ vals, tags: r.tags });
-  };
   const phase = loading ? 'strike' : ready ? 'heating' : 'cold';
   const weapon = weaponFor(isCF ? { rating: maxRating } : { difficulty });
   const trophies = armory.slice(0, 3);
@@ -138,19 +163,7 @@ export function ForgeConsole({
 
       {dailyCard}
 
-      {recipes.length > 0 && onPreset && (
-        <div>
-          <div className="lbl" style={{ marginBottom: 9, display: 'flex', alignItems: 'center', gap: 8 }}>Quick recipes <span style={{ flex: 1, height: 1, background: 'var(--b0)' }} /></div>
-          <div className="fg-recipes">
-            {recipes.map(r => (
-              <button key={r.id} type="button" className="fg-recipe" disabled={loading} onClick={() => applyRecipe(r)}>
-                <span className="ico"><r.icon size={16} strokeWidth={1.8} /></span>
-                <span style={{ minWidth: 0 }}><strong>{r.title}</strong><small>{r.sub}</small></span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <QuickRecipes {...recipeProps} />
       <ArmoryRack items={armory} />
     </div>
   );
