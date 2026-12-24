@@ -1,186 +1,119 @@
 # ForgeSolve
 
-A gamified platform to discover, filter, and practice competitive programming problems with real-time Codeforces and LeetCode tracking.
+[![CI](https://github.com/PranshuPujara/SolveForge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PranshuPujara/SolveForge/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-informational)](./LICENSE)
+[![Node.js 20.19+](https://img.shields.io/badge/Node.js-20.19%2B-informational)](#run-locally)
 
----
+**Find your next problem. Build a practice habit.**
 
-## 🚀 Live Demo
+Practice problems from **Codeforces, LeetCode, and GeeksforGeeks** in one place. Choose your challenge, start solving, and watch Tetsuji work at the forge alongside you.
 
-> **[✨ Try ForgeSolve Now](https://forgesolve.vercel.app)**
+[Try ForgeSolve](https://forgesolve.vercel.app) · [Local setup](#run-locally) · [API reference](./docs/API.md) · [Contributing](./CONTRIBUTING.md)
 
----
+## Pick Your Practice
 
-## ✨ Key Features
+- **Discover:** Choose a platform, difficulty, and topics. Use quick recipes for a head start.
+- **Find a problem:** Enter an ID or search LeetCode and GFG titles, even with a typo.
+- **Train for interviews:** Filter GFG problems by company or try a timed **Gauntlet**.
+- **Practice with friends:** Find Codeforces problems friends have solved or are stuck on.
+- **Track your progress:** Connect your profiles, revisit history, and earn blades for your Armory.
+- **Try the daily:** Find the LeetCode and GFG daily challenges when available.
 
-### 🔎 Problem Discovery & Filtering
-- **Multi-Platform Problem Pool**: 12,000+ problems across **Codeforces** (9K+ live), **LeetCode** (3.3K+ live free problems with official 73-tag catalog), and **GeeksforGeeks**.
-- **Smart Filters**: Numeric rating bands, difficulty levels, tag search using OR-logic.
-- **Smart Mode**: Dynamically suggests problems based on your last solved problem rating (`+100` to `+400` rating bump).
-- **Personalized Solved Filters**: "Exclude Solved" to discover fresh challenges or "Review Mode" to drill previously completed problems.
+### Find a specific problem
 
-### 👥 Collaborative Friend Modes (Codeforces)
-- **Catch-up Mode (`catchup`)**: Targets problems your friends solved that you haven't attempted or completed yet.
-- **Friends' Solved (`solved`)**: Discovers problems completed by at least one friend in your roster.
-- **Friend Stuck (`stuck`)**: Discovers problems where a friend submitted attempts but couldn't get accepted, letting you help or challenge them.
-- **Weighted Selection**: Problems solved by multiple friends are weighted proportionally (e.g. 3 friends solved = 3× selection probability).
-- **Auto-Relaxation Ladder**: If exact filters return no match, ForgeSolve automatically loosens secondary constraints (ignores history → rating `±200` → rating `±400` → drops tags) without dropping the friend filter, clearly explaining what was relaxed.
-- **Friend Roster**: Add up to 25 friends with real-time status fetching and cached responses.
+| Platform | What to enter | Example |
+|---|---|---|
+| Codeforces | Contest ID and problem letter | `1900A` |
+| LeetCode | Question number, slug, or title | `1` or `two-sum` |
+| GFG | Slug, title, or available numeric ID | `longest-common-substring1452` |
 
-### ⚔️ The Forge & Submission Tracking
-- **Interactive Swordsmith Experience (Tetsuji)**: The forge heats as you configure filters and strikes upon problem discovery.
-- **Live Submission Verification**: Automatic upstream verification for both **Codeforces** and **LeetCode** via `/api/solve/check`.
-- **Hit-Stop & Attempt Penalties**: Tracks judged failed attempts on Codeforces in real-time, providing immediate visual feedback.
-- **Blade Grading & Armory**: Earn swords (Tanto, Katana, Odachi, Naginata) graded by time and attempts (**Rough**, **Tempered**, **Fine**, **Masterwork**), stored in your persistent trophy Armory.
-- **Daily Streak System**: Tracks consecutive days of practice with streak milestones.
+Choose a platform, use **Find a specific problem**, then select a match or press **Find**. Select **Solve this** to open it on the original platform and start your session.
 
-### 📈 Profile Stats & Analytics
-- **Dual-Platform Support**: Connect Codeforces and LeetCode handles.
-- **Rich Analytics Dashboard**: AC counts, solve rate, rank, rating distribution, monthly submission activity calendar, and top tag breakdown.
+<details>
+<summary>Good to know about profiles and search</summary>
 
----
+LeetCode solved filtering uses recent accepted submissions. GFG filtering uses publicly visible solve data. Neither necessarily represents your complete history. The header streak counts days you picked or loaded a problem, not verified solves.
 
-## 🎯 Usage Guide
+LeetCode and GFG suggestions use a locally cached catalog. If only a limited fallback is available, the UI warns that some problems may be missing. The daily card also identifies GFG fallback picks.
 
-### Getting Started
-1. Select a platform (**Codeforces**, **LeetCode**, or **GeeksforGeeks**).
-2. Set your difficulty level or rating range and select tags.
-3. Click **Get Problem** (or hit `ENTER`) to forge a challenge.
-4. Click **Solve this** to launch the problem page and begin your timed forge session.
+</details>
 
-### Friend Collaboration (Codeforces)
-1. Add friend handles in the **Friends** sidebar panel.
-2. Select your friend filter mode:
-   - **No friend filter**: Standard random discovery.
-   - **Friends solved, I haven't**: Catch up on problems friends completed.
-   - **Friends solved**: Practice problems friends know.
-   - **A friend is stuck**: Tackle problems where friends struggled.
+## Run Locally
 
----
+**Requirements:** Node.js 20.19 or newer and npm. Docker is optional for a local LeetCode API proxy.
 
-## 💻 Tech Stack
+### 1. Clone
 
-### Frontend
-- **React 18** + **Vite 5** — Fast modern client with HMR
-- **Tailwind CSS 4** — Zero-runtime utility styling
-- **Three.js** — Lazy-loaded WebGL 3D forge scene with lightweight SVG fallback
-- **Lucide React** — Crisp SVG icon system
-- **Axios** — HTTP client with centralized response interceptors
-
-### Backend
-- **Node.js** + **Express 4** — Stateless REST API
-- **Codeforces Official API** — Live problem set, user submissions, rating analytics
-- **Alfa LeetCode API Upstream** — Paginated live problem set (100/page), solved lists, profile stats
-- **LeetCode Direct GraphQL Fallback** — Resilience against upstream proxy downtime
-- **Node Cache** — High-performance in-memory caching with strict reference isolation
-- **Express Rate Limit** — RFC-compliant draft-7 rate limiting (120 req/min global, 20 req/min solve checker)
-- **SingleFlight** — In-flight promise coalescing to eliminate duplicate concurrent upstream calls
-
-### Client Storage
-- **localStorage** (`fs_*` namespace) — Manages history, armory trophies, filter state, streaks, and handles without requiring database accounts.
-
----
-
-## 🏗️ Architecture
-
-```
-┌─────────────────────┐          ┌───────────────────────┐          ┌────────────────────────┐
-│                     │          │                       │          │ Codeforces API         │
-│  Frontend           │◄────────►│  Backend API          │◄────────►│ (Queued 2.1s Gap)      │
-│  (React 18 / Vite)  │  HTTPS   │  (Stateless Express)  │  HTTPS   ├────────────────────────┤
-│  Vercel             │          │  Render (trust proxy) │          │ Alfa LeetCode API /    │
-│                     │          │                       │          │ LeetCode GraphQL       │
-└─────────────────────┘          └───────────────────────┘          └────────────────────────┘
-```
-
----
-
-## ⚙️ Setup Instructions (Local Development)
-
-### Prerequisites
-- Node.js 20+ and npm
-- Docker (optional, for local self-hosted LeetCode API)
-
-### 1. Clone Repository
 ```bash
-git clone https://github.com/PranshuPujara/ForgeSolve.git
-cd ForgeSolve
+git clone https://github.com/PranshuPujara/SolveForge.git
+cd SolveForge
 ```
 
-### 2. (Optional) Run Local LeetCode API Container
+### 2. Start the backend
+
+```bash
+cd backend
+cp .env.example .env
+npm ci
+npm run dev
+```
+
+The backend runs at `http://localhost:5001`. GFG uses the hosted API configured in [backend/.env.example](./backend/.env.example).
+
+### 3. Start the frontend
+
+In a second terminal, from the repository root:
+
+```bash
+cd frontend
+npm ci
+VITE_API_URL=http://localhost:5001 npm run dev
+```
+
+Open `http://localhost:5173`. The command points the frontend at your local backend. If you use [frontend/.env.example](./frontend/.env.example) instead, change its deployed URL to your local backend URL.
+
+<details>
+<summary>Optional: local LeetCode proxy and data storage</summary>
+
+To run the configured LeetCode proxy locally:
+
 ```bash
 docker run -d -p 3001:3000 alfaarghya/alfa-leetcode-api:2.0.4
 ```
 
-### 3. Backend Setup
-```bash
-cd backend
-cp .env.example .env
-npm install
-npm run dev      # Running on http://localhost:5001
-```
+Problem discovery can fall back to direct GraphQL or a bundled snapshot without it. Some live features, including LeetCode submission verification, still need the configured proxy. GFG can fall back to a small bundled catalog when its upstream is unavailable.
 
-### 4. Frontend Setup
-```bash
-cd ../frontend
-cp .env.example .env
-npm install
-npm run dev      # Running on http://localhost:5173
-```
+Handles, filters, history, forge sessions, and Armory items are stored in your browser's `localStorage`; they do not transfer between browsers or devices. Backend snapshots survive restarts only when the host provides persistent storage.
 
----
+</details>
 
-## 🧪 Testing Suite & CI
+## Tests
 
-SolveForge includes comprehensive automated testing:
+Run from the repository root:
 
 ```bash
-# Run backend unit tests (filterEngine, acceptance)
-cd backend && npm test
-
-# Run friend-pick indexing and relaxation test suite (19 tests)
-cd backend && npm run test:friendpick
-
-# Run full backend test suite (unit + HTTP route integration)
-cd backend && npm run test:all
-
-# Run forge math, physics, and director unit tests
-cd frontend && node src/components/forge/forge.test.mjs
-
-# Verify frontend production build
-cd frontend && npm run build
+(cd backend && npm test)                              # backend tests
+(cd backend && npm run test:all)                      # all backend tests
+(cd frontend && node src/components/forge/forge.test.mjs)
+(cd frontend && npm run build)
 ```
 
-### GitHub Actions CI
-All commits and pull requests to `main` are continuously verified by a 5-job GitHub Actions pipeline:
-1. **Backend Tests**: Matrix across Node.js 20 and 22.
-2. **Backend Syntax & Structure**: `node --check` and module resolution verification.
-3. **Frontend Production Build**: `vite build` validation.
-4. **Forge Unit Tests**: ESM math, kinematics, and state machine tests.
-5. **Security Audit**: Dependency vulnerability auditing.
+Some backend integration tests start local mock HTTP servers and need permission to bind to localhost.
 
----
+## Technology
 
-## 📚 Documentation & Developer Guides
+The frontend uses **React**, **Vite**, **Three.js**, and **Lucide**. The backend uses **Node.js** and **Express**, with data from the Codeforces API, an Alfa LeetCode API proxy or direct GraphQL fallback, and a GFG API. There is no application database or account system; user preferences stay in the browser.
 
-- **[Agent Guide (AGENTS.md)](./AGENTS.md)**: Operating rules, technical invariants, and guidelines for AI agents
-- **[System Architecture (docs/ARCHITECTURE.md)](./docs/ARCHITECTURE.md)**: System design, data flow diagrams, caching lifecycle, and fallback mechanisms
-- **[API Specification (docs/API.md)](./docs/API.md)**: Complete REST endpoint documentation, schemas, and error codes
-- **[Contributing Guide (CONTRIBUTING.md)](./CONTRIBUTING.md)**: Development setup, branch guidelines, and PR workflow
-- **[Code of Conduct (CODE_OF_CONDUCT.md)](./CODE_OF_CONDUCT.md)**: Contributor Covenant v2.1
-- **[Security Policy (SECURITY.md)](./SECURITY.md)**: Vulnerability disclosure instructions
+## Documentation
 
----
+- [API reference](./docs/API.md): endpoints, request shapes, and errors.
+- [Architecture](./docs/ARCHITECTURE.md): data flow, caching, and search-catalog design.
+- [Contributing](./CONTRIBUTING.md): development and contribution guidelines.
+- [Security policy](./SECURITY.md) and [Code of conduct](./CODE_OF_CONDUCT.md).
+- [Agent guide](./AGENTS.md): repository guidance for coding agents.
 
-## 📄 License
+## License
 
-Apache-2.0. See LICENSE file for details.
+Apache-2.0. See [LICENSE](./LICENSE). The ForgeSolve name and logo are not available for reuse without explicit permission.
 
-**Note**: The ForgeSolve name and logo are not available for reuse without explicit permission.
-
----
-
-## 👤 Author
-
-**Pranshu Pujara**
-- GitHub: [@PranshuPujara](https://github.com/PranshuPujara)
-- LinkedIn: [Pranshu Pujara](https://www.linkedin.com/in/pranshu-pujara-2a0564376/)
+Built by [Pranshu Pujara](https://github.com/PranshuPujara) · [LinkedIn](https://linkedin.com/in/pranshu-pujara-2a0564376/)

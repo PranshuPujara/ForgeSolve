@@ -1,4 +1,4 @@
-# SolveForge API Specification
+# ForgeSolve API Reference
 
 Base URL: `http://localhost:5001/api` (Local) or `https://solveforge-backend.onrender.com/api` (Production).
 
@@ -59,20 +59,24 @@ Select a problem matching dynamic criteria, personalized solve exclusion, and fr
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `platform` | string | `"codeforces"` | `"codeforces"`, `"leetcode"`, or `"gfg"`. |
-| `tags` | array of strings | `[]` | Algorithm/DS tags to match using OR-logic. |
+| `tags` | array of strings | `[]` | Algorithm/DS tags. Matching defaults to any selected tag. |
+| `tagMatch` | string | `"any"` | LeetCode only: `"any"` or `"all"` selected tags. |
+| `acceptanceRange` | object or null | `null` | LeetCode only: optional numeric `min` and `max` percentages from 0 to 100. |
+| `questionIdRange` | object or null | `null` | LeetCode only: optional positive integer `min` and `max` question IDs. |
+| `companies` | array of strings | `[]` | GFG company filters. |
 | `minRating` / `maxRating` | integer | `undefined` | Codeforces rating range (`min` ≤ `max`). Supports exact ratings (`min === max`). |
-| `difficulty` | string | `undefined` | For non-CF platforms: `"easy"`, `"medium"`, or `"hard"`. |
+| `difficulty` | string | `undefined` | For non-CF platforms: `"easy"`, `"medium"`, or `"hard"`; GFG also supports `"basic"`. |
 | `filterMode` | string | `"none"` | Friend filter mode: `"none"`, `"catchup"`, `"solved"`, or `"stuck"`. (Legacy `"unsolved"` maps to `"stuck"`). |
-| `friendHandles` | array of strings | `[]` | Up to 25 Codeforces handles. |
-| `userHandle` | string | `undefined` | Authenticated user's Codeforces handle (used in `catchup` mode to hide problems the user already solved). |
+| `friendHandles` | array of strings | `[]` | Codeforces handles; the UI allows up to 10 and the service processes up to 25. |
+| `userHandle` | string | `undefined` | Connected Codeforces handle (used in `catchup` mode to hide problems the user already solved). |
 | `history` | array of strings | `[]` | Array of `"platform:id"` strings previously picked. |
 | `smartMode` | boolean | `false` | If `true` and platform is CF, bumps rating to `[lastRating + 100, lastRating + 400]`. |
-| `lastRating` | integer | `undefined` | Rating of the last solved problem. |
+| `lastRating` | integer | `undefined` | Rating saved from the last picked or loaded rated problem. |
 | `ignoreFilterMode` | boolean | `false` | If `true`, bypasses friend filter rules (used in "Suggest anyway"). |
 | `excludeUserSolved` | array of strings | `[]` | Codeforces problem IDs (`"1900-A"`) solved by the user to exclude. |
 | `showOnlyUserSolved` | array of strings | `[]` | Codeforces problem IDs for "Review Mode" (only return problems in this set). |
-| `excludeUserSolvedSlugs` | array of strings | `[]` | LeetCode problem slugs (`"two-sum"`) solved by the user to exclude. |
-| `showOnlyUserSolvedSlugs`| array of strings | `[]` | LeetCode problem slugs for "Review Mode". |
+| `excludeUserSolvedSlugs` | array of strings | `[]` | LeetCode or GFG problem slugs to exclude. |
+| `showOnlyUserSolvedSlugs`| array of strings | `[]` | LeetCode or GFG problem slugs to include in review mode. |
 
 #### Friend Filter Modes
 - **`catchup`** (*"Friends solved, I haven't"*): Returns problems where at least one friend has AC, but the user does not.
@@ -147,8 +151,44 @@ Select a problem matching dynamic criteria, personalized solve exclusion, and fr
 
 ---
 
+### `GET /api/problems/suggest`
+Search the local LeetCode or GFG catalog for a problem title, slug, or available numeric ID. Partial titles and some spelling mistakes are supported. Results are ranked and limited to six; there is no guarantee that a typo will match the intended problem.
+
+#### Query Parameters
+| Parameter | Required | Description |
+|---|---|---|
+| `platform` | Yes | `leetcode` or `gfg`. Codeforces does not support this suggestion endpoint. |
+| `q` | Yes | Search text, at least two non-whitespace characters and at most 80 characters total. |
+
+Example: `GET /api/problems/suggest?platform=leetcode&q=two%20sum`
+
+#### Success Response `200 OK`
+```json
+{
+  "problems": [
+    {
+      "id": "lc-1",
+      "questionId": "1",
+      "titleSlug": "two-sum",
+      "name": "Two Sum",
+      "difficulty": "easy",
+      "platform": "leetcode",
+      "url": "https://leetcode.com/problems/two-sum/"
+    }
+  ],
+  "partial": false,
+  "refreshing": false
+}
+```
+
+Problem objects contain additional platform-specific fields. `partial` means the available catalog is incomplete; an empty result does **not** prove the problem is absent. `refreshing` indicates that a background catalog refresh is in progress. A `400` response indicates invalid parameters; a `503` response indicates no catalog is available.
+
 ### `POST /api/problems/reattempt`
-Fetch a specific problem by ID for re-attempting from local history.
+Fetch a specific problem for direct lookup or re-attempting from local history. Identifiers are matched case-insensitively after trimming whitespace:
+
+- **Codeforces:** contest ID and index, with or without a separator, such as `1900A` or `1900-A`.
+- **LeetCode:** canonical ID (`lc-1`), question number (`1`), or title slug (`two-sum`).
+- **GFG:** canonical ID, title slug, or a numeric GFG ID when present in the catalog.
 
 #### Request Body
 ```json
@@ -157,7 +197,7 @@ Fetch a specific problem by ID for re-attempting from local history.
   "problemId": "lc-1"
 }
 ```
-*Note: For LeetCode, supports canonical ID (`lc-1`), question ID (`1`), or title slug (`two-sum`).*
+`problemId` must be a non-empty string no longer than 160 characters. LeetCode and GFG lookups use the same catalog as suggestions; Codeforces uses its problem pool.
 
 #### Success Response `200 OK`
 ```json
@@ -181,10 +221,17 @@ Fetch a specific problem by ID for re-attempting from local history.
 }
 ```
 
+#### Errors
+- `400`: missing or invalid `problemId`, or an unknown platform.
+- `404`: no match in the available complete catalog (`notFound: true`).
+- `503`: the catalog is unavailable or incomplete and the problem cannot be resolved. Retry later rather than treating this as a definitive not-found.
+
+Catalog refreshes happen in the background. Recently replaced catalogs remain available briefly for exact lookup so a suggestion can still be resolved across a refresh. See [Architecture](./ARCHITECTURE.md#6-problem-search-catalog) for fallback and persistence details.
+
 ---
 
 ### `POST /api/problems/daily`
-Fetch the deterministic problem of the day based on the current UTC date.
+Fetch a daily problem. LeetCode returns its official daily when available; GFG returns its daily or an identified fallback. Codeforces selects deterministically from the filtered pool using the current UTC date.
 
 #### Request Body
 ```json
@@ -239,13 +286,13 @@ Rate limited to **20 requests/minute per IP**. Always returns `Cache-Control: no
 #### Query Parameters
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `platform` | string | Yes | `"codeforces"` or `"leetcode"`. |
+| `platform` | string | Yes | `"codeforces"`, `"leetcode"`, or `"gfg"`. |
 | `handle` | string | Yes | User's handle on the target platform. |
 | `since` | integer | Yes | Unix epoch seconds when the session began. |
 | `contestId` | integer | CF only | Contest ID for Codeforces problem. |
 | `index` | string | CF only | Problem index (e.g. `"A"`). |
 | `problemId` | string | CF only | Alternative to `contestId` + `index` (`"1900-A"`). |
-| `slug` | string | LC only | LeetCode title slug (`"two-sum"`). |
+| `slug` | string | LC/GFG | Problem title slug. |
 
 #### Codeforces Response `200 OK`
 ```json

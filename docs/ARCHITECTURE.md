@@ -1,12 +1,12 @@
-# SolveForge Architecture & System Design
+# ForgeSolve Architecture & System Design
 
-This document details the architecture, design principles, data flow, caching lifecycle, and runtime mechanics of **SolveForge**.
+This document details the architecture, data flow, caching lifecycle, and runtime mechanics of **ForgeSolve**.
 
 ---
 
 ## 1. High-Level Architecture
 
-SolveForge is engineered as a decoupled two-tier application with an external third-party competitive programming API ecosystem:
+ForgeSolve is a two-tier application backed by third-party competitive programming APIs:
 
 ```mermaid
 graph TB
@@ -31,7 +31,8 @@ graph TB
         CFAPI[Codeforces Official API]
         AlfaLCAPI[Alfa LeetCode API Container / Upstream]
         LCGraphQL[LeetCode Direct GraphQL Fallback]
-        GFGStatic[GeeksforGeeks Curated Set]
+        GFGAPI[GFG API]
+        GFGStatic[GeeksforGeeks Curated Fallback]
     end
 
     UI <--> Store
@@ -50,7 +51,8 @@ graph TB
     FriendsService -->|Polite serialized queue| CFAPI
     LCService -->|Paginated limit=100| AlfaLCAPI
     LCService -.->|Automatic Failover| LCGraphQL
-    GFGService --> GFGStatic
+    GFGService --> GFGAPI
+    GFGService -.->|Fallback| GFGStatic
 ```
 
 ---
@@ -74,8 +76,8 @@ graph TB
 - **Graceful LeetCode Fallback**:
   1. Primary: Paginated fetch from Alfa LeetCode API (`limit=100` up to 6,000 problems).
   2. Secondary: Direct LeetCode GraphQL query for problem list.
-  3. Tertiary: Offline snapshot of 3,320 problems with 300s TTL.
-  4. Quaternary: Curated 53-problem static set with 30s TTL.
+  3. Tertiary: Last-good or bundled offline snapshot, with a default 300s fallback TTL.
+  4. Quaternary: A smaller curated static set if no usable snapshot is available.
 - **Non-Destructive Friend Relaxation**: When friend filters yield 0 matches, the query automatically loosens secondary criteria (history, rating bands, tags) without dropping the friend filter.
 
 ---
@@ -151,6 +153,7 @@ Live submission tracking is managed collaboratively between the client and backe
 3. The backend inspects recent submissions:
    - **Codeforces**: Queries `user.status` (count 30) to identify accepted solutions and count failed attempts since session start.
    - **LeetCode**: Queries `acSubmission` (limit 20) via Alfa API to detect recent AC timestamp.
+   - **GFG**: Checks the configured GFG API's public solve data, subject to availability and completeness.
 4. **Grading & Armory**:
    - Time elapsed + failed attempt count determine the blade grade: **Rough**, **Tempered**, **Fine**, or **Masterwork**.
    - Upon acceptance, the completed blade is added to the user's permanent Armory in `localStorage` (`fs_armory`).
@@ -171,3 +174,19 @@ Live submission tracking is managed collaboratively between the client and backe
 | `fs_forge_session` | Active practice problem, start timestamp, and state | Persistent across page reloads | Client LocalStorage |
 
 > **Immutability Contract**: All backend cache entries use `useClones: false`. Objects returned from `cache.get()` must **never be mutated directly**. Always create copies (`[...problems]`) before sorting or filtering.
+
+---
+
+## 6. Problem Search Catalog
+
+LeetCode and GFG suggestions and exact lookup use `backend/services/searchCatalog.js`. The frontend debounces title searches and calls `GET /api/problems/suggest`; exact ID and slug requests use `POST /api/problems/reattempt`. Codeforces exact lookup uses its existing problem pool and does not use title suggestions.
+
+On the first search for a platform, the search catalog loads a local seed and builds an in-memory index of normalized titles, slugs, and available numeric IDs. It starts an upstream refresh in the background so the seed can serve searches without waiting for the live request. The same catalog supplies suggestions and exact lookups. A previous catalog remains available to exact lookup for five minutes after replacement, allowing a recently displayed suggestion to resolve during a refresh.
+
+- **LeetCode seed:** The service's last-good snapshot, bundled snapshot, or smaller curated fallback. Its existing live service refreshes the search catalog when available.
+- **GFG seed:** A valid persisted last-good search catalog, or the smaller bundled static set when no snapshot is available. A complete live catalog can be saved to `backend/data/gfg-search.last-good.json`.
+- **Refresh:** One in-flight refresh per platform. Successful complete data is refreshed hourly; failures and incomplete data are retried after two minutes. A partial or non-authoritative response cannot replace an existing complete catalog.
+- **Incomplete data:** Suggestions include `partial` and `refreshing` flags. If an exact lookup cannot be resolved against an incomplete catalog, it returns `503` rather than a definitive `404`.
+- **Persistence:** Runtime last-good files are gitignored. File writes may fail on a read-only filesystem, and ephemeral hosting may discard them on restart. The in-memory catalog remains usable for the lifetime of the process.
+
+The index is process-local, not a shared database. Multiple server instances refresh independently, and the catalog can lag behind upstream changes. Search results are capped and typo matching is approximate, so a missing suggestion is not proof that a problem does not exist.
