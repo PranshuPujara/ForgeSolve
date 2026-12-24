@@ -369,7 +369,7 @@ button:active, a.btn:active { transform: scale(0.98); }
 
 .mob-nav-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   height: 62px;
 }
 
@@ -393,6 +393,7 @@ button:active, a.btn:active { transform: scale(0.98); }
   text-transform: uppercase;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  min-width: 0;
 }
 
 .mob-nav-btn:active { transform: scale(0.93); }
@@ -650,6 +651,10 @@ body.sidebar-resizing { cursor: col-resize; user-select: none; }
 
 /* ── Stack CTAs on small screens ───────── */
 @media (max-width: 480px) {
+  .problem-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) 48px; }
+  .problem-actions .problem-solve { grid-column: 1 / -1; min-height: 48px; white-space: nowrap; }
+  .problem-actions .problem-next { justify-content: center; min-height: 44px; }
+  .problem-actions .problem-copy { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .cta-row { flex-direction: column !important; }
   .fg-home-controls .cta-row { flex-direction: row !important; }
   .fg-home-controls .cta-row > button { width: auto !important; padding-inline: 10px !important; }

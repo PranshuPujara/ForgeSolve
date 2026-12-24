@@ -227,6 +227,10 @@ export default function App() {
       weapon: r.weapon, grade: r.grade, seconds: r.seconds,
     }),
   });
+  const [forgeRevealShown, setForgeRevealShown] = useState(false);
+  useEffect(() => {
+    if (forge.status !== 'accepted') setForgeRevealShown(false);
+  }, [forge.status, problem?.id]);
   const openCurrentProblem = () => {
     if (!problem?.url) return;
     window.open(problem.url, '_blank', 'noopener,noreferrer');
@@ -774,6 +778,15 @@ export default function App() {
                   onDaily={handleDaily}
                   onPreset={applyPreset}
                   armory={armory.items}
+                  problem={!error ? problem : null}
+                  session={forge}
+                  onReveal={() => setForgeRevealShown(true)}
+                  problemShortcut={problem && (
+                    <div className="forge-problem-shortcut">
+                      <span><small>Current problem</small><strong>{problem.name}</strong></span>
+                      <button type="button" disabled={!problem.url} onClick={openCurrentProblem}>{forge.status === 'idle' ? 'Solve this' : 'Open again'}</button>
+                    </div>
+                  )}
                   dailyCard={platform === 'gfg' ? (
                     <PotdHub
                       potd={potd}
@@ -833,16 +846,13 @@ export default function App() {
                   )}
                   {!loading && !error && problem && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      <div className="forge-problem-shortcut">
-                        <span><small>Current problem</small><strong>{problem.name}</strong></span>
-                        <button type="button" disabled={!problem.url} onClick={openCurrentProblem}>{forge.status === 'idle' ? 'Solve this' : 'Open again'}</button>
-                      </div>
                       <ForgeStagePanel
                         problem={problem}
                         session={forge}
                         trophies={armory.items}
                         handleLabel={rawHandle ? `@${rawHandle}` : null}
                         onNext={handlePick}
+                        shown={forgeRevealShown}
                       />
                       <FriendMatchNote meta={meta} />
                       <ProblemCard

@@ -82,7 +82,7 @@ export function ForgeConsole({
   compact = false, platform, minRating, maxRating, difficulty, tags = [],
   filterMode = 'none', smartMode = false, excludeActive = false, onlyActive = false,
   handleLabel = null, ready, hasPlatform = true, hintText = null, loading = false,
-  onPick, onDaily, onPreset, armory = [], dailyCard = null,
+  onPick, onDaily, onPreset, armory = [], dailyCard = null, problem = null, session, onReveal, problemShortcut,
 }) {
   const accent = 'var(--primary)';
   const isCF = platform === 'codeforces';
@@ -104,10 +104,13 @@ export function ForgeConsole({
   const hot = `color-mix(in srgb, ${accent} ${Math.max(Math.round(heat * 100), 12)}%, var(--t2))`;
   const recipeProps = { platform, minRating, maxRating, difficulty, tags, smartMode, mods, loading, onPreset };
 
-  /* ── compact bar (a problem is on screen) ── */
-  if (compact) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+  const sessionPhase = session?.status === 'forging' ? 'forging' : session?.status === 'accepted' ? 'accepted' : 'ready';
+  const phase = loading ? 'strike' : problem && compact ? sessionPhase : ready ? 'heating' : 'cold';
+  const weapon = problem && compact ? (session?.result?.weapon || weaponFor(problem)) : weaponFor(isCF ? { rating: maxRating } : { difficulty });
+  const trophies = armory.slice(0, 3);
+  return (
+    <div className="anim-up" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14, ['--hot']: hot }}>
+      {compact ? <>
         <div className="fg-compact" style={{ '--hot': hot }}>
           <Flame size={14} strokeWidth={2} color={hot} />
           <span style={{ color: accent, fontWeight: 700 }}>{PLATFORM_LABEL[platform] || platform}</span>
@@ -122,18 +125,8 @@ export function ForgeConsole({
             <AlertCircle size={14} strokeWidth={2} />{hintText}
           </p>
         )}
-      </div>
-    );
-  }
-
-  /* ── hero ── */
-  const phase = loading ? 'strike' : ready ? 'heating' : 'cold';
-  const weapon = weaponFor(isCF ? { rating: maxRating } : { difficulty });
-  const trophies = armory.slice(0, 3);
-
-  return (
-    <div className="anim-up" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14, ['--hot']: hot }}>
-      <header className="fg-heading">
+        {problem && !loading && problemShortcut}
+      </> : <header className="fg-heading">
         <div>
           <h1>Problem <em>forge</em></h1>
           <p>{handleLabel && <>{handleLabel} · </>}{forged} forged</p>
@@ -144,11 +137,12 @@ export function ForgeConsole({
             <span style={{ width: `${Math.round(heat * 20) * 5}%` }} />
           </div>
         </div>
-      </header>
+      </header>}
       <ForgeScene phase={phase} heat={heat} weapon={weapon} accent={accent} trophies={trophies}
-        className="fs-hero" />
+        name={problem?.name} progress={session?.progress} stage={session?.stage}
+        result={session?.result} flinch={session?.attempts} onReveal={onReveal} className="fs-hero" />
 
-      <section className="fg-card fg-home-controls" aria-label="Problem picker">
+      {!compact && <section className="fg-card fg-home-controls" aria-label="Problem picker">
         <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <CtaRow ready={ready} dailyReady={ready || platform === 'leetcode'} loading={loading} onPick={onPick} onDaily={onDaily} />
           <dl className="fg-specs">
@@ -159,12 +153,12 @@ export function ForgeConsole({
           {mods.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -6 }}>{mods.map(m => <span key={m} className="fg-mod">{m}</span>)}</div>}
           {!ready && hintText && <p style={{ fontSize: 12, color: 'var(--primary)', fontFamily: 'var(--mono)', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: 5, alignItems: 'center', fontWeight: 600, marginTop: -6 }}><AlertCircle size={13} strokeWidth={2} />{hintText}</p>}
         </div>
-      </section>
+      </section>}
 
-      {dailyCard}
+      {!compact && dailyCard}
 
-      <QuickRecipes {...recipeProps} />
-      <ArmoryRack items={armory} />
+      {!compact && <QuickRecipes {...recipeProps} />}
+      {!compact && <ArmoryRack items={armory} />}
     </div>
   );
 }

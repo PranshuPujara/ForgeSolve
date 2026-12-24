@@ -181,6 +181,21 @@
 .forge-problem-shortcut strong { display: block; color: var(--t1); font-size: 14px; overflow-wrap: anywhere; }
 .forge-problem-shortcut button { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary); color: #24160c; font-weight: 700; cursor: pointer; }
 .forge-problem-shortcut button:disabled { opacity: .5; cursor: not-allowed; }
+.practice-clock { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 13px 15px; border: 1px solid var(--b2); border-radius: 10px; background: var(--bg-card); }
+.practice-clock-readout { display: flex; align-items: center; gap: 10px; color: var(--primary); margin-right: auto; }
+.practice-clock-readout small { display: block; color: var(--t2); font: 600 11px var(--mono); }
+.practice-clock-readout strong { display: block; color: var(--t1); font: 700 24px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.practice-clock-actions { display: flex; gap: 7px; }
+.practice-clock-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 12px; background: var(--bg-el); color: var(--t1); border: 1px solid var(--b2); border-radius: 8px; font: 600 12px var(--font); cursor: pointer; }
+.practice-clock-actions button:hover:not(:disabled) { color: var(--primary); border-color: var(--primary); }
+.practice-clock-actions button:disabled { opacity: .5; cursor: default; }
+.practice-clock p { width: 100%; color: var(--t3); font-size: 11px; line-height: 1.45; }
+@media (max-width: 480px) {
+  .practice-clock { gap: 8px; padding: 10px 12px; }
+  .practice-clock-actions button { min-width: 44px; min-height: 44px; padding: 0; }
+  .practice-clock-actions button span { display: none; }
+  .practice-clock p { margin: 0; }
+}
 .fg-compact { overflow-wrap: anywhere; }
 /* Preserve room for the picker below Tetsuji on short screens. */
 .fs-scene.fs-hero { max-height: clamp(120px, calc(100dvh - 340px), 390px); }

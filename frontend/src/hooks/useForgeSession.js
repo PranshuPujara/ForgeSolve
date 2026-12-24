@@ -46,7 +46,7 @@ export function useForgeSession({ problem, handle, platform, onAccepted, firstPo
     const ts = Date.now();
     doneRef.current = false; setAttempts(0); setNow(ts);
     setStartedAt(ts); setStatus('forging');
-    storage.set('forge_session', { problemId: pr.id, startedAt: ts });
+    storage.set('forge_session', { problemId: pr.id, problem: pr, startedAt: ts });
   }, []);
 
   const markSolved = useCallback(() => {
@@ -98,5 +98,5 @@ export function useForgeSession({ problem, handle, platform, onAccepted, firstPo
 
   const elapsed = status === 'accepted' ? (result?.seconds || 0) : startedAt ? Math.max(0, (now - startedAt) / 1000) : 0;
   const progress = status === 'accepted' ? 1 : elapsed / (expectedMinutes(problem) * 60);
-  return { status, elapsed, progress, stage: stageIndex(progress), result, watch, attempts, start, markSolved, reset };
+  return { status, startedAt, elapsed, progress, stage: stageIndex(progress), result, watch, attempts, start, markSolved, reset };
 }

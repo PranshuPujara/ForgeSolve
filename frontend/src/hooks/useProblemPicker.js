@@ -1,9 +1,13 @@
 import { useState, useCallback } from 'react';
 import { pickProblem, getDailyProblem, reattemptProblem } from '../services/api';
-import { addToHistory, getHistory, updateStreak, setLastRating } from '../utils/localStorage';
+import { addToHistory, getHistory, updateStreak, setLastRating, storage } from '../utils/localStorage';
 
 export const useProblemPicker = () => {
-  const [problem,       setProblem]       = useState(null);
+  const [problem,       setProblem]       = useState(() => {
+    const saved = storage.get('forge_session', null);
+    return saved?.problem && saved.problem.id === saved.problemId && saved.startedAt
+      ? saved.problem : null;
+  });
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState(null);
   const [meta,          setMeta]          = useState(null);
@@ -13,6 +17,7 @@ export const useProblemPicker = () => {
     setLoading(true); setError(null); setNoFriendMatch(false);
     try {
       const data = await pickProblem({ ...filters, history: getHistory() });
+      storage.remove('forge_session');
       setProblem(data.problem); setMeta(data.meta);
       addToHistory(`${data.problem.platform}:${data.problem.id}`);
       if (data.problem.rating) setLastRating(data.problem.rating);
@@ -47,6 +52,7 @@ export const useProblemPicker = () => {
 
     try {
       const data = await reattemptProblem({ platform, problemId: rawId });
+      storage.remove('forge_session');
       setProblem(data.problem);
       setMeta({ ...data.meta, isReattempt: true });
       // Don't re-add to history — it's already there
@@ -57,6 +63,7 @@ export const useProblemPicker = () => {
       // so the UI can still show the problem link
       const fallback = buildFallbackProblem(platform, rawId);
       if (fallback) {
+        storage.remove('forge_session');
         setProblem(fallback);
         setMeta({ isReattempt: true, isFallback: true });
       } else {
@@ -73,6 +80,7 @@ export const useProblemPicker = () => {
       if (filters.platform === 'leetcode' && !data.meta?.official) {
         throw new Error('LeetCode’s official daily challenge is temporarily unavailable.');
       }
+      storage.remove('forge_session');
       setProblem(data.problem); setMeta({ ...data.meta, isDaily: true, date: data.date });
     } catch (err) {
       setError(err.message); setProblem(null);
@@ -80,11 +88,13 @@ export const useProblemPicker = () => {
   }, []);
 
   const clear = useCallback(() => {
+    storage.remove('forge_session');
     setProblem(null); setError(null); setMeta(null); setNoFriendMatch(false);
   }, []);
 
   const loadProblem = useCallback((p) => {
     if (!p) return;
+    storage.remove('forge_session');
     const normalized = { ...p, platform: p.platform || 'gfg' };
     setProblem(normalized);
     setError(null);

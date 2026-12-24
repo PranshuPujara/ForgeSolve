@@ -120,8 +120,8 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, onOpenPr
           )}
 
           {/* Actions */}
-          <div style={{ display:'flex', gap:9 }}>
-            <button type="button" onClick={handleOpen}
+          <div className="problem-actions" style={{ display:'flex', gap:9 }}>
+            <button type="button" className="problem-solve" onClick={handleOpen}
               style={{ flex:1, padding:'12px 0', borderRadius:8, cursor:'pointer', border:'none',
                 background:'var(--primary)', color:'#000', fontSize:14, fontWeight:900,
                 letterSpacing:'-.02em', display:'flex', alignItems:'center', justifyContent:'center', gap:8, transition:'all .15s ease',
@@ -132,7 +132,7 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, onOpenPr
               onMouseUp={e=>e.currentTarget.style.transform='translateY(-1px)'}
             ><ExternalLink size={16} strokeWidth={2.2} />{(isOpened ?? opened)?'Open again':'Solve this'}</button>
 
-            <button type="button" onClick={onPickAgain}
+            <button type="button" className="problem-next" onClick={onPickAgain}
               style={{ padding:'12px 17px', borderRadius:8, cursor:'pointer', background:'var(--bg-el)',
                 border:'1px solid var(--b1)', color:'var(--t2)', fontSize:13, fontWeight:700,
                 display:'flex', alignItems:'center', gap:7, transition:'all .15s ease' }}
@@ -140,7 +140,7 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, onOpenPr
               onMouseLeave={e=>{ e.currentTarget.style.borderColor='var(--b1)'; e.currentTarget.style.color='var(--t2)'; e.currentTarget.style.transform=''; }}
             ><RefreshCw size={14} strokeWidth={2} />Next</button>
 
-            <button type="button" onClick={handleCopy} title="Copy link"
+            <button type="button" className="problem-copy" onClick={handleCopy} title="Copy link" aria-label={copied ? 'Link copied' : 'Copy problem link'}
               style={{ padding:'12px 12px', borderRadius:8, cursor:'pointer', background:'var(--bg-el)',
                 border:'1px solid var(--b1)', color:copied?'var(--success)':'var(--t3)', fontSize:15, fontWeight:700, transition:'all .15s ease',
               }}

@@ -1,19 +1,12 @@
-import { useEffect, useState } from 'react';
 import { Hammer, Check, Eye, AlertCircle, ArrowRight, ShieldAlert } from 'lucide-react';
-import { ForgeScene } from '../forge/ForgeScene';
 import './forge.css';
-import { STAGES, GRADES, WEAPONS, weaponFor, fmtTime } from '../forge/geometry';
-
-const ACCENT = { codeforces: 'var(--blue)', leetcode: 'var(--orange)', gfg: 'var(--green)' };
+import { PracticeStopwatch } from './PracticeStopwatch';
+import { GRADES, WEAPONS, weaponFor, fmtTime } from '../forge/geometry';
 
 /** Shown above the problem card once a problem is picked: Tetsuji works while you solve. */
-export function ForgeStagePanel({ problem, session, trophies = [], handleLabel = null, onNext }) {
-  const { status, elapsed, progress, stage, result, watch, attempts = 0, markSolved } = session;
-  const [shown, setShown] = useState(false);
-  useEffect(() => { if (status !== 'accepted') setShown(false); }, [status]);
-  const phase = status === 'idle' ? 'ready' : status === 'forging' ? 'forging' : 'accepted';
+export function ForgeStagePanel({ problem, session, handleLabel = null, onNext, shown = false }) {
+  const { status, result, watch, attempts = 0, markSolved } = session;
   const weapon = result?.weapon || weaponFor(problem);
-  const accent = ACCENT[problem.platform] || 'var(--primary)';
   const g = result ? GRADES[result.grade] : null;
 
   const reveal = result && shown && (
@@ -31,29 +24,8 @@ export function ForgeStagePanel({ problem, session, trophies = [], handleLabel =
 
   return (
     <div className="anim-up" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <div className="fg-stages">
-          {STAGES.map((s, i) => {
-            const cls = status === 'accepted' || (status === 'forging' && i < stage) ? 'done' : status === 'forging' && i === stage ? 'on' : '';
-            return <span key={s.id} className={`fg-stage-chip ${cls}`}>{cls === 'done' && <Check size={9} strokeWidth={3} style={{ marginRight: 4 }} />}{s.label}</span>;
-          })}
-          <span className={`fg-stage-chip ${status === 'accepted' ? 'on' : ''}`} style={status === 'accepted' ? { color: 'var(--primary)', borderColor: 'var(--primary)', background: 'var(--primary-bg)' } : null}>Quench</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {attempts > 0 && status === 'forging' && (
-            <span title="Judged-but-not-accepted submissions this session" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--red)' }}>
-              <ShieldAlert size={12} strokeWidth={2.2} />{attempts} failed
-            </span>
-          )}
-          <div style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 800, color: status === 'forging' ? 'var(--orange)' : 'var(--t3)', letterSpacing: '-.02em' }}>
-            {status === 'idle' ? '0:00' : fmtTime(elapsed)}
-          </div>
-        </div>
-      </div>
-
-      <ForgeScene phase={phase} progress={progress} weapon={weapon} name={problem.name} stage={stage} result={result}
-        trophies={trophies} flinch={attempts} accent={g ? g.color : accent} onReveal={() => setShown(true)} />
       {reveal}
+      {status !== 'idle' && <PracticeStopwatch key={problem.id + ':' + session.startedAt} problemId={problem.id} sessionStart={session.startedAt} status={status} />}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', minHeight: 34 }}>
         <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: watch.state === 'error' ? 'var(--red)' : 'var(--t3)', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -62,6 +34,11 @@ export function ForgeStagePanel({ problem, session, trophies = [], handleLabel =
           {status === 'forging' && watch.state === 'off' && <><AlertCircle size={12} strokeWidth={2} /> {watch.msg || 'Auto-detect off'} — or mark it yourself</>}
           {status === 'forging' && watch.state === 'error' && <><AlertCircle size={12} strokeWidth={2} /> Can’t verify right now ({watch.msg}). Retrying…</>}
         </span>
+        {status !== 'idle' && (
+          <span style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700, color: 'var(--t2)', marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            {attempts > 0 && status === 'forging' && <span title="Judged-but-not-accepted submissions this session" style={{ color: 'var(--red)', display: 'inline-flex', alignItems: 'center', gap: 4 }}><ShieldAlert size={12} />{attempts} failed</span>}
+          </span>
+        )}
         {status === 'forging' && (
           <button type="button" onClick={markSolved} className="fg-sec" style={{ minHeight: 34, padding: '0 12px', fontSize: 12 }}>
             <Check size={13} strokeWidth={2.4} /> I solved it

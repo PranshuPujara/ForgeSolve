@@ -70,7 +70,7 @@ export function PotdHub({ platform = 'gfg', potd, handle, onForge, style }) {
         {data.fallback && <Note icon={AlertTriangle} tone="var(--orange)">GeeksforGeeks’ live problem couldn’t be reached, so this is a stand-in pick — it may not match today’s official POTD.</Note>}
 
         {solved && <Note icon={Check} tone="var(--green)"><b>Solved.</b> {streak && streak.current > 0 ? `You’re on a ${streak.current}-day streak (best ${streak.longest}).` : 'Nice work.'}</Note>}
-        {!handle && <Note tone="var(--t2)">Connect your {label} handle (Profile) to see whether you’ve solved today’s problem{!isLC && ' and your streak'}.</Note>}
+        {!handle && <Note tone="var(--t2)">Connect {label} in Profile to track today’s solve{!isLC && ' and streak'}.</Note>}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <Btn variant="primary" icon={Hammer} style={isLC ? { background: accent, borderColor: accent } : undefined} onClick={() => onForge?.(p)}>{solved ? 'Forge it again' : 'Forge it'}</Btn>
