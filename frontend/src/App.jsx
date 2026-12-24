@@ -19,6 +19,7 @@ import { StreakBadge } from './components/ui/StreakBadge';
 import { SmartModeToggle } from './components/ui/SmartModeToggle';
 import { ErrorMessage } from './components/ui/ErrorMessage';
 import { ForgeConsole, QuickRecipes } from './components/discover/ForgeConsole';
+import { ProblemLookup } from './components/discover/ProblemLookup';
 import { ForgeStagePanel } from './components/discover/ForgeStagePanel';
 import { useForgeSession } from './hooks/useForgeSession';
 import { useArmory } from './hooks/useArmory';
@@ -446,6 +447,12 @@ export default function App() {
     <div style={{ padding: '4px 18px 24px' }}>
       <Section title="Platform">
         <PlatformSelector value={platform} onChange={changePlatform} />
+        <ProblemLookup key={platform} platform={platform} onFound={found => {
+          setReattemptId(null);
+          loadProblem(found);
+          setMobileOpen(false);
+          if (mainRef.current) mainRef.current.scrollTop = 0;
+        }} />
         {hasPlatform && activeHandle && (
           <>
             <fieldset className="solved-filter">

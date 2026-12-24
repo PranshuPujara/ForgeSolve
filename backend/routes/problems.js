@@ -186,17 +186,29 @@ router.post('/pick', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+/* Suggestions are drawn from the same catalog as exact problem lookup. */
+router.get('/suggest', async (req, res, next) => {
+  try {
+    const { platform, q } = req.query;
+    if (!['leetcode', 'gfg'].includes(platform) || typeof q !== 'string' || q.trim().length < 2 || q.length > 80) {
+      return res.status(400).json({ error: 'Enter at least two characters for LeetCode or GFG.' });
+    }
+    const result = await require('../services/searchCatalog').catalogs[platform].suggest(q);
+    res.json({ ...result, problems: result.problems.map(problem => ({ ...problem, platform })) });
+  } catch (err) { next(err); }
+});
+
 /* ── POST /reattempt — fetch a specific problem by ID ── */
 router.post('/reattempt', async (req, res, next) => {
   try {
     const { platform = 'codeforces', problemId } = req.body;
 
-    if (!problemId) {
-      return res.status(400).json({ error: 'problemId is required.' });
+    if (typeof problemId !== 'string' || !problemId.trim() || problemId.length > 160) {
+      return res.status(400).json({ error: 'Enter a valid problem ID or slug.' });
     }
 
-    if (platform === 'gfg') {
-      const found = await require('../services/gfgService').findById(problemId);
+    if (platform === 'gfg' || platform === 'leetcode') {
+      const found = await require('../services/searchCatalog').catalogs[platform].find(problemId);
       if (!found) {
         return res.status(404).json({
           error: `Problem "${problemId}" not found on ${platform}.`,
@@ -214,17 +226,7 @@ router.post('/reattempt', async (req, res, next) => {
       return res.status(400).json({ error: `Unknown platform: ${platform}` });
     }
 
-    // Find the exact problem by its ID in the full problem pool
-    // For LeetCode, support resolving 'lc-1', '1', or 'two-sum'
-    const found = problems.find(p => {
-      if (p.id === problemId) return true;
-      if (platform === 'leetcode') {
-        if (p.id === `lc-${problemId}`) return true;
-        if (p.questionId === String(problemId)) return true;
-        if (p.titleSlug === problemId) return true;
-      }
-      return false;
-    });
+    const found = require('../services/problemLookup').findProblem(problems, platform, problemId);
 
     if (!found) {
       return res.status(404).json({

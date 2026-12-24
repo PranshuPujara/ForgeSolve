@@ -27,6 +27,7 @@ api.interceptors.response.use(
 export const pickProblem       = p  => api.post('/problems/pick',  p, { timeout: SLOW_ROUTE_TIMEOUT });
 export const getDailyProblem   = (p, { signal } = {}) => api.post('/problems/daily', p, { timeout: SLOW_ROUTE_TIMEOUT, signal });
 export const reattemptProblem  = p  => api.post('/problems/reattempt', p, { timeout: SLOW_ROUTE_TIMEOUT });
+export const suggestProblems = (platform, q, signal) => api.get('/problems/suggest', { params: { platform, q }, timeout: SLOW_ROUTE_TIMEOUT, signal });
 export const getTags           = pl => api.get(`/problems/tags?platform=${pl}`, { timeout: SLOW_ROUTE_TIMEOUT });
 export const getFriendsSolved  = h  => api.post('/codeforces/friends/solved', { handles: h });
 export const validateHandle    = h  => api.get(`/codeforces/user/${h}/solved`);

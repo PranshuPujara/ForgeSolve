@@ -44,6 +44,7 @@ const BUNDLED_DATASET_PATH = path.join(__dirname, '..', 'data', 'leetcode-proble
 const LAST_GOOD_DATASET_PATH = path.join(__dirname, '..', 'data', 'leetcode-problems.last-good.json');
 
 let inFlightFetchPromise = null;
+let catalogSource = 'unknown';
 // SingleFlight maps for per-user requests — prevents duplicate upstream calls when
 // React strict-mode double-mounts, retries, or multiple tabs request the same user.
 // (Solved and stats are kept separate because they hit different upstream endpoints.)
@@ -542,6 +543,7 @@ const getAllProblems = async () => {
     const staticDataset = getFallbackDataset();
     console.log(`[LC] LEETCODE_USE_STATIC is set to true; using static dataset (${staticDataset.length} problems)`);
     cache.set(PROBLEMS_CACHE_KEY, staticDataset, getCacheTtl());
+    catalogSource = 'static';
     return staticDataset;
   }
 
@@ -560,6 +562,7 @@ const getAllProblems = async () => {
       }
 
       cache.set(PROBLEMS_CACHE_KEY, problems, getCacheTtl());
+      catalogSource = 'live';
       persistLastGood(problems);
       console.log(`[LC] Cached ${problems.length} free problems for ${getCacheTtl()}s`);
       return problems;
@@ -576,6 +579,7 @@ const getAllProblems = async () => {
       // No previous valid cache exists: use the last-good/bundled full snapshot.
       // Only fall back to the tiny curated list if no snapshot is available.
       const fallback = getFallbackDataset();
+      catalogSource = 'fallback';
       console.log(
         `[LC] Falling back to ${fallback === STATIC_PROBLEMS ? 'curated static' : 'snapshot'} dataset ` +
         `(${fallback.length} problems, TTL=${STATIC_FALLBACK_TTL}s)`
@@ -842,4 +846,6 @@ module.exports = {
   STATIC_PROBLEMS,
   OFFICIAL_LEETCODE_TAGS,
   BUNDLED_DATASET_PATH,
+  getSearchSeed: getFallbackDataset,
+  getCatalogSource: () => catalogSource,
 };

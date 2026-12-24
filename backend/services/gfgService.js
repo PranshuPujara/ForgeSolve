@@ -246,7 +246,7 @@ async function checkSolvedBatch(handle, slugs, since) {
 function status() { return { mode: state.mode, configured: client.configured(), poolSize: (cache.get(POOL_KEY) || state.lastGood || []).length, lastGoodAt: state.lastGoodAt ? new Date(state.lastGoodAt).toISOString() : null, lastError: state.lastError, solvedTzOffsetMin: IST_OFFSET_MIN }; }
 
 module.exports = {
-  getAllProblems, getAllTags, getTagCounts, getCompanies, findById, getProblemBySlug,
+  getAllProblems, getSearchSeed: loadStatic, getAllTags, getTagCounts, getCompanies, findById, getProblemBySlug,
   getDailyProblem, getProblemPreview, getUserSolved, getUserProfile, getUserStats, getInsights,
   createGauntlet, checkSolvedBatch, status,
   _internal: { toProblem, fromStatic, solvedAtToEpoch, state, POOL_KEY },

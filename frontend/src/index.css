@@ -831,3 +831,24 @@ main.main-pad-mobile {
 .header-streak { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 11px; border: 1px solid var(--b1); border-radius: 10px; color: var(--t2); font-size: 12px; white-space: nowrap; }
 .header-streak.is-active { color: var(--warning); background: var(--warning-bg); }
 .header-streak strong { font-variant-numeric: tabular-nums; }
+
+.problem-lookup { margin-top: 18px; }
+.problem-lookup label { display: block; margin-bottom: 8px; color: var(--t1); font-size: 12px; font-weight: 700; }
+.problem-lookup-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 11px; border: 1px solid var(--b1); border-radius: 9px; background: var(--bg-el); color: var(--t3); }
+.problem-lookup-row:focus-within { border-color: var(--primary); }
+.problem-lookup-row input { width: 100%; min-width: 0; height: 34px; border: 0; outline: 0; background: transparent; color: var(--t1); font: inherit; font-size: 13px; }
+.problem-lookup-row input::placeholder { color: var(--t3); }
+.problem-lookup-row button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 11px; border: 1px solid var(--b1); border-radius: 6px; background: var(--bg-card); color: var(--t1); font-size: 12px; font-weight: 700; cursor: pointer; }
+.problem-lookup-row button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.problem-lookup-row button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.problem-lookup-row button:disabled { opacity: .5; cursor: not-allowed; }
+.problem-lookup small { display: block; margin-top: 7px; color: var(--t3); font-size: 11px; line-height: 1.45; }
+.problem-lookup small[role="alert"] { color: var(--error); }
+.problem-lookup-results { margin-top: 6px; overflow: hidden; border: 1px solid var(--b1); border-radius: 9px; background: var(--bg-card); }
+.problem-lookup-results-heading { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px 6px; color: var(--t2); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.problem-lookup-results-heading span { color: var(--t3); font-variant-numeric: tabular-nums; }
+.problem-lookup-suggestions { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 5px 5px; list-style: none; }
+.problem-lookup-suggestions li { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 6px; color: var(--t1); font-size: 12px; font-weight: 650; line-height: 1.35; cursor: pointer; }
+.problem-lookup-suggestions li:hover, .problem-lookup-suggestions li[aria-selected="true"] { background: var(--bg-el); }
+.problem-lookup-suggestions li[aria-selected="true"] { box-shadow: inset 2px 0 var(--primary); }
+.problem-lookup-suggestions li small { margin: 0; color: var(--t2); font-size: 11px; font-weight: 400; text-transform: capitalize; }
