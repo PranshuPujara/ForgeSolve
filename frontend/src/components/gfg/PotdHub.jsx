@@ -1,6 +1,7 @@
-import { Flame, ExternalLink, Hammer, Check, AlertTriangle, RefreshCw, Clock } from 'lucide-react';
+import { Flame, ExternalLink, Hammer, AlertTriangle, RefreshCw, Clock } from 'lucide-react';
 import { Card, Label, Chip, DiffBadge, Btn, Note, SkeletonBlock, GFG } from './ui';
 import { clock, humanLeft, compact, pct1 } from '../../utils/gfgFormat';
+import { SolveStatus } from '../ui/SolveStatus';
 
 /**
  * Shared daily problem card. Only GFG supplies daily streak stats.
@@ -69,7 +70,7 @@ export function PotdHub({ platform = 'gfg', potd, handle, onForge, style }) {
 
         {data.fallback && <Note icon={AlertTriangle} tone="var(--orange)">GeeksforGeeks’ live problem couldn’t be reached, so this is a stand-in pick — it may not match today’s official POTD.</Note>}
 
-        {solved && <Note icon={Check} tone="var(--green)"><b>Solved.</b> {streak && streak.current > 0 ? `You’re on a ${streak.current}-day streak (best ${streak.longest}).` : 'Nice work.'}</Note>}
+        {solved && <div><SolveStatus platform={platform} streak={streak?.current} /></div>}
         {!handle && <Note tone="var(--t2)">Connect {label} in Profile to track today’s solve{!isLC && ' and streak'}.</Note>}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

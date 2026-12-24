@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ExternalLink, Copy, Check, RefreshCw, Clock, Users } from 'lucide-react';
 import { DifficultyBadge, PlatformBadge, Badge } from '../ui/Badge';
+import { SolveStatus } from '../ui/SolveStatus';
 import { GfgProblemExtras } from '../gfg';
 
 const CountUp = ({ target }) => {
@@ -75,7 +76,7 @@ export const ProblemCard = ({ problem, meta, onPickAgain, onSolveStart, onOpenPr
               <PlatformBadge platform={problem.platform} />
               <DifficultyBadge difficulty={problem.difficulty} rating={isCf ? problem.rating : null} />
               {meta?.isDaily && <Badge color="acid"><Clock size={12} strokeWidth={2} /> Daily</Badge>}
-              {userSolved && <Badge color="green"><Check size={12} strokeWidth={2.5} /> Solved</Badge>}
+              {userSolved && <SolveStatus platform={problem.platform} />}
             </div>
             {problem.solvedCount > 0 && (
               <div style={{ textAlign:'right', flexShrink:0 }}>
