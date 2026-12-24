@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { Search, Loader2, ChevronDown, ChevronUp, X, Tag } from 'lucide-react';
 import { useTags } from '../../hooks/useTags';
 
-export const TagSelector = ({ platform, selectedTags, onChange }) => {
+export const TagSelector = ({ platform, selectedTags, onChange, tagMatch = 'any' }) => {
   const { tags, loading } = useTags(platform);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -258,7 +258,7 @@ export const TagSelector = ({ platform, selectedTags, onChange }) => {
       )}
 
       <p style={{ fontSize: 11, color: 'var(--t3)', fontFamily: 'var(--mono)' }}>
-        OR logic — any match qualifies
+        {tagMatch === 'all' && platform === 'leetcode' ? 'All selected topics must match' : 'Any selected topic qualifies'}
       </p>
 
       <style>{`

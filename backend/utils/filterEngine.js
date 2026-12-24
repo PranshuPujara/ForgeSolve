@@ -23,6 +23,10 @@
 const filterProblems = ({
   problems = [],
   tags = [],
+  tagMatch = 'any',
+  acceptanceBand = 'any',
+  acceptanceRange = null,
+  questionIdRange = null,
   companies = [],
   minRating,
   maxRating,
@@ -40,9 +44,37 @@ const filterProblems = ({
   // 1. Tag OR filter
   if (tags.length > 0) {
     const tagSet = new Set(tags.map(t => t.toLowerCase()));
-    filtered = filtered.filter(p =>
-      p.tags && p.tags.some(t => tagSet.has(t.toLowerCase()))
-    );
+    filtered = filtered.filter(p => {
+      if (!Array.isArray(p.tags)) return false;
+      const problemTags = new Set(p.tags.map(t => String(t).toLowerCase()));
+      return tagMatch === 'all'
+        ? [...tagSet].every(tag => problemTags.has(tag))
+        : [...tagSet].some(tag => problemTags.has(tag));
+    });
+  }
+
+  if (acceptanceBand !== 'any') {
+    filtered = filtered.filter(p => {
+      const rate = p.accuracy;
+      if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0 || rate > 100) return false;
+      if (acceptanceBand === 'under40') return rate < 40;
+      if (acceptanceBand === '40to60') return rate >= 40 && rate < 60;
+      if (acceptanceBand === '60plus') return rate >= 60;
+      return false;
+    });
+  }
+  if (acceptanceRange && (acceptanceRange.min != null || acceptanceRange.max != null)) {
+    filtered = filtered.filter(p => typeof p.accuracy === 'number' && Number.isFinite(p.accuracy) &&
+      p.accuracy >= (acceptanceRange.min ?? 0) && p.accuracy <= (acceptanceRange.max ?? 100));
+  }
+  if (questionIdRange && (questionIdRange.min != null || questionIdRange.max != null)) {
+    filtered = filtered.filter(p => {
+      const id = String(p.questionId ?? '').trim();
+      if (!/^\d+$/.test(id)) return false;
+      const number = Number(id);
+      return Number.isSafeInteger(number) && number >= (questionIdRange.min ?? 1) &&
+        number <= (questionIdRange.max ?? Number.MAX_SAFE_INTEGER);
+    });
   }
 
   // 1b. Company OR filter (GFG) — problem must be tagged with at least ONE selected company

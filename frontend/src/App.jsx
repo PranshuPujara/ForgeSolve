@@ -7,6 +7,7 @@ import { useUserHandle } from './hooks/useUserHandle';
 import { PlatformSelector } from './components/filters/PlatformSelector';
 import { DifficultySelector } from './components/filters/DifficultySelector';
 import { TagSelector } from './components/filters/TagSelector';
+import { parseRange } from './components/filters/leetcodeRanges';
 import { FilterModeSelector, filterModeLabel } from './components/filters/FilterModeSelector';
 import { FriendMatchNote } from './components/filters/FriendMatchNote';
 import { FriendsPanel } from './components/friends/FriendsPanel';
@@ -143,6 +144,13 @@ const Skeleton = () => (
 export default function App() {
   const [platform, setPlatform] = useState(D.platform);
   const [tags, setTags] = useState(D.tags);
+  const [lcTagMatch, setLcTagMatch] = useState(() => saved.lcTagMatch === 'all' ? 'all' : 'any');
+  const [lcAcceptanceMin, setLcAcceptanceMin] = useState(() => saved.lcAcceptanceMin ?? '');
+  const [lcAcceptanceMax, setLcAcceptanceMax] = useState(() => saved.lcAcceptanceMax ?? '');
+  const [lcIdMin, setLcIdMin] = useState(() => saved.lcIdMin ?? '');
+  const [lcIdMax, setLcIdMax] = useState(() => saved.lcIdMax ?? '');
+  const lcAcceptance = parseRange(lcAcceptanceMin, lcAcceptanceMax, { lower: 0, upper: 100 });
+  const lcId = parseRange(lcIdMin, lcIdMax, { lower: 1, upper: Number.MAX_SAFE_INTEGER, integer: true });
   const [minRating, setMinRating] = useState(D.minRating);
   const [maxRating, setMaxRating] = useState(D.maxRating);
   const [difficulty, setDifficulty] = useState(D.difficulty);
@@ -168,7 +176,8 @@ export default function App() {
   const userHandle = useUserHandle();
 
   const { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear, loadProblem } = useProblemPicker();
-  const { ready, hasPlatform, hasDifficulty } = useReady(platform, minRating, maxRating, difficulty);
+  const { ready: baseReady, hasPlatform, hasDifficulty } = useReady(platform, minRating, maxRating, difficulty);
+  const ready = baseReady && (platform !== 'leetcode' || (lcAcceptance.valid && lcId.valid));
   const armory = useArmory();
 
   const gfg = useGfgHandle();
@@ -238,8 +247,8 @@ export default function App() {
   };
 
   useEffect(() => {
-    storage.set('filters', { platform, tags, minRating, maxRating, difficulty, filterMode, smartMode });
-  }, [platform, tags, minRating, maxRating, difficulty, filterMode, smartMode]);
+    storage.set('filters', { platform, tags, minRating, maxRating, difficulty, filterMode, smartMode, lcTagMatch, lcAcceptanceMin, lcAcceptanceMax, lcIdMin, lcIdMax });
+  }, [platform, tags, minRating, maxRating, difficulty, filterMode, smartMode, lcTagMatch, lcAcceptanceMin, lcAcceptanceMax, lcIdMin, lcIdMax]);
   useEffect(() => { storage.set('excludeSolved', excludeSolved); }, [excludeSolved]);
   useEffect(() => { storage.set('showOnlySolved', showOnlySolved); }, [showOnlySolved]);
   useEffect(() => { storage.set('lcExcludeSolved', lcExcludeSolved); }, [lcExcludeSolved]);
@@ -284,6 +293,7 @@ export default function App() {
 
   const buildPayload = useCallback(() => ({
     platform, tags,
+    ...(platform === 'leetcode' ? { tagMatch: lcTagMatch, acceptanceRange: lcAcceptance.value, questionIdRange: lcId.value } : {}),
     ...(platform === 'codeforces' ? { minRating, maxRating } : { difficulty }),
     filterMode: platform === 'codeforces' ? filterMode : 'none',
     friendHandles: platform === 'codeforces' ? friends : [],
@@ -313,7 +323,7 @@ export default function App() {
           : {}),
       }
       : {}),
-  }), [platform, tags, minRating, maxRating, difficulty, filterMode, friends, smartMode, userHandle, excludeSolved, showOnlySolved, lcExcludeSolved, lcShowOnlySolved, gfgCompanies, gfg.isConnected, gfg.solvedSlugs, gfgFilters]);
+  }), [platform, tags, minRating, maxRating, difficulty, filterMode, friends, smartMode, userHandle, excludeSolved, showOnlySolved, lcExcludeSolved, lcShowOnlySolved, lcTagMatch, lcAcceptanceMin, lcAcceptanceMax, lcIdMin, lcIdMax, gfgCompanies, gfg.isConnected, gfg.solvedSlugs, gfgFilters]);
 
   const handlePick = useCallback(() => {
     if (ready) { setReattemptId(null); pick(buildPayload()); }
@@ -371,6 +381,8 @@ export default function App() {
     : difficulty || 'any';
   const hintText = !hasPlatform
     ? 'Select a platform to begin'
+    : platform === 'leetcode' && (!lcAcceptance.valid || !lcId.valid)
+      ? 'Check the LeetCode filter ranges'
     : !hasDifficulty
       ? 'Set a valid rating range'
       : null;
@@ -468,8 +480,44 @@ export default function App() {
         )}
       </Section>
       <Section title="Topics & Tags" badge={tags.length || undefined}>
-        <TagSelector platform={platform} selectedTags={tags} onChange={setTags} />
+        <TagSelector platform={platform} selectedTags={tags} onChange={setTags} tagMatch={lcTagMatch} />
+        {platform === 'leetcode' && tags.length > 1 && (
+          <fieldset className="lc-topic-match">
+            <legend>Match topics</legend>
+            {['any', 'all'].map(mode => (
+              <label key={mode}><input type="radio" name="lc-tag-match" value={mode}
+                checked={lcTagMatch === mode} onChange={() => setLcTagMatch(mode)} />
+                <span>{mode === 'any' ? 'Any topic' : 'All topics'}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
       </Section>
+      {platform === 'leetcode' && (
+        <Section title="Acceptance Rate" badge={lcAcceptance.value ? 'filtered' : undefined}>
+          <div className="lc-range">
+            <label>Minimum %<input type="number" inputMode="decimal" min="0" max="100" step="any"
+              value={lcAcceptanceMin} onChange={event => setLcAcceptanceMin(event.target.value)} aria-invalid={!lcAcceptance.valid} placeholder="0" /></label>
+            <span aria-hidden="true">–</span>
+            <label>Maximum %<input type="number" inputMode="decimal" min="0" max="100" step="any"
+              value={lcAcceptanceMax} onChange={event => setLcAcceptanceMax(event.target.value)} aria-invalid={!lcAcceptance.valid} placeholder="100" /></label>
+          </div>
+          <p className="lc-acceptance-note" role={!lcAcceptance.valid ? 'alert' : undefined}>{!lcAcceptance.valid ? 'Use 0–100, with minimum no greater than maximum.' :
+            lcAcceptance.value ? 'Problems without a known rate are excluded.' : 'Optional. Leave blank for any rate.'}</p>
+        </Section>
+      )}
+      {platform === 'leetcode' && (
+        <Section title="Question ID" badge={lcId.value ? 'filtered' : undefined}>
+          <div className="lc-range">
+            <label>From<input type="number" inputMode="numeric" min="1" step="1" value={lcIdMin}
+              onChange={event => setLcIdMin(event.target.value)} aria-invalid={!lcId.valid} placeholder="Any" /></label>
+            <span aria-hidden="true">–</span>
+            <label>To<input type="number" inputMode="numeric" min="1" step="1" value={lcIdMax}
+              onChange={event => setLcIdMax(event.target.value)} aria-invalid={!lcId.valid} placeholder="Any" /></label>
+          </div>
+          <p className="lc-acceptance-note" role={!lcId.valid ? 'alert' : undefined}>{!lcId.valid ? 'Use positive whole numbers, from low to high.' : 'Optional. Matches numeric LeetCode question IDs.'}</p>
+        </Section>
+      )}
       {platform === 'gfg' && (
         <Section title="Companies" badge={gfgCompanies.length || undefined}>
           <CompanyPicker value={gfgCompanies} onChange={setGfgCompanies} />
@@ -769,6 +817,9 @@ export default function App() {
                   smartMode={smartMode && platform === 'codeforces'}
                   excludeActive={excludeActive}
                   onlyActive={onlyActive}
+                  lcTagMatch={lcTagMatch}
+                  lcAcceptance={lcAcceptance.value}
+                  lcIdRange={lcId.value}
                   handleLabel={activeHandle}
                   ready={ready}
                   hasPlatform={hasPlatform}
@@ -840,7 +891,9 @@ export default function App() {
                       onSuggestAnyway={noFriendMatch ? handleSuggestAnyway : undefined}
                       suggestions={noFriendMatch
                         ? ["Friends haven't attempted any problem matching these filters", "Try adding more friends or broadening your rating range"]
-                        : ['Widen the rating range', 'Remove some tag filters', 'Clear your history']
+                        : platform === 'leetcode'
+                          ? ['Widen the acceptance or question ID range', 'Remove a topic or choose “Any topic”', 'Some problems have no acceptance rate']
+                          : ['Widen the rating range', 'Remove some tag filters', 'Clear your history']
                       }
                     />
                   )}
@@ -878,6 +931,9 @@ export default function App() {
                       platform === 'codeforces' && filterMode !== 'none' && filterModeLabel(filterMode),
                       smartMode && platform === 'codeforces' && 'smart',
                       excludeActive && 'skip solved', onlyActive && 'only solved',
+                      platform === 'leetcode' && tags.length > 1 && lcTagMatch === 'all' && 'all topics',
+                      platform === 'leetcode' && lcAcceptance.value && `acceptance ${lcAcceptance.value.min ?? 0}–${lcAcceptance.value.max ?? 100}%`,
+                      platform === 'leetcode' && lcId.value && `ID ${lcId.value.min ?? 'any'}–${lcId.value.max ?? 'any'}`,
                     ].filter(Boolean)}
                     loading={loading} onPreset={applyPreset}
                   />

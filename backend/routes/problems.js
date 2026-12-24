@@ -25,6 +25,10 @@ router.post('/pick', async (req, res, next) => {
     const {
       platform = 'codeforces',
       tags = [],
+      tagMatch = 'any',
+      acceptanceBand = 'any',
+      acceptanceRange = null,
+      questionIdRange = null,
       companies = [],
       minRating, maxRating, difficulty,
       filterMode = 'none',
@@ -42,6 +46,19 @@ router.post('/pick', async (req, res, next) => {
       showOnlyUserSolvedSlugs = [],
     } = req.body;
 
+    const validRange = (range, min, max, integer) => range === null || (
+      typeof range === 'object' && !Array.isArray(range) &&
+      Object.keys(range).every(key => key === 'min' || key === 'max') &&
+      ['min', 'max'].every(key => range[key] == null ||
+        (typeof range[key] === 'number' && Number.isFinite(range[key]) &&
+         (!integer || Number.isSafeInteger(range[key])) && range[key] >= min && range[key] <= max)) &&
+      (range.min == null || range.max == null || range.min <= range.max));
+    if (platform === 'leetcode' && (!['any', 'all'].includes(tagMatch) ||
+        !['any', 'under40', '40to60', '60plus'].includes(acceptanceBand) ||
+        !validRange(acceptanceRange, 0, 100, false) ||
+        !validRange(questionIdRange, 1, Number.MAX_SAFE_INTEGER, true))) {
+      return res.status(400).json({ error: 'Invalid LeetCode filter.' });
+    }
     const problems = await loadProblems(platform);
     if (!problems) return res.status(400).json({ error: `Unknown platform: ${platform}` });
 
@@ -95,6 +112,10 @@ router.post('/pick', async (req, res, next) => {
       const base = filterProblems({
         problems,
         tags: q.dropTags ? [] : tags,
+        tagMatch: platform === 'leetcode' ? tagMatch : 'any',
+        acceptanceBand: platform === 'leetcode' ? acceptanceBand : 'any',
+        acceptanceRange: platform === 'leetcode' ? acceptanceRange : null,
+        questionIdRange: platform === 'leetcode' ? questionIdRange : null,
         companies,
         minRating: pad(effectiveMin, -(q.ratingPad || 0)),
         maxRating: pad(effectiveMax, q.ratingPad || 0),

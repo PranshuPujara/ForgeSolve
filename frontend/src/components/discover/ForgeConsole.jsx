@@ -81,6 +81,7 @@ const CtaRow = ({ ready, dailyReady, loading, onPick, onDaily }) => (
 export function ForgeConsole({
   compact = false, platform, minRating, maxRating, difficulty, tags = [],
   filterMode = 'none', smartMode = false, excludeActive = false, onlyActive = false,
+  lcTagMatch = 'any', lcAcceptance = null, lcIdRange = null,
   handleLabel = null, ready, hasPlatform = true, hintText = null, loading = false,
   onPick, onDaily, onPreset, armory = [], dailyCard = null, problem = null, session, onReveal, problemShortcut,
 }) {
@@ -91,6 +92,9 @@ export function ForgeConsole({
   const mods = [
     filterMode !== 'none' && filterModeLabel(filterMode), smartMode && 'smart',
     excludeActive && 'skip solved', onlyActive && 'only solved',
+    platform === 'leetcode' && tags.length > 1 && lcTagMatch === 'all' && 'all topics',
+    platform === 'leetcode' && lcAcceptance && `acceptance ${lcAcceptance.min ?? 0}–${lcAcceptance.max ?? 100}%`,
+    platform === 'leetcode' && lcIdRange && `ID ${lcIdRange.min ?? 'any'}–${lcIdRange.max ?? 'any'}`,
   ].filter(Boolean);
 
   const heat = useMemo(() => {
@@ -147,7 +151,7 @@ export function ForgeConsole({
           <CtaRow ready={ready} dailyReady={ready || platform === 'leetcode'} loading={loading} onPick={onPick} onDaily={onDaily} />
           <dl className="fg-specs">
             <div><dt>Platform</dt><dd>{PLATFORM_LABEL[platform] || 'Select platform'}</dd></div>
-            <div><dt>Level</dt><dd>{level || (ready ? 'Any' : 'Choose level')}</dd></div>
+            <div><dt>Level</dt><dd>{level || (hasPlatform ? 'Any' : 'Choose platform')}</dd></div>
             <div><dt>Tags</dt><dd>{tags.length ? tags.join(' · ') : 'Any topic'}</dd></div>
           </dl>
           {mods.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -6 }}>{mods.map(m => <span key={m} className="fg-mod">{m}</span>)}</div>}

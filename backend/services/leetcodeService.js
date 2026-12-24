@@ -254,6 +254,9 @@ function normalizeQuestion(q, { allowPaid = false } = {}) {
   if (isPaidOnly && !allowPaid) return null;
   const qId = String(q.questionFrontendId || q.frontendQuestionId || q.questionId || '').trim();
   if (!qId || !q.titleSlug) return null;
+  const rawRate = q.acRate ?? q.acceptanceRate;
+  const acceptance = typeof rawRate === 'number' ? rawRate
+    : typeof rawRate === 'string' && rawRate.trim() ? Number(rawRate.replace(/%$/, '').trim()) : NaN;
 
   const tagSet = new Set();
   (q.topicTags || []).forEach(t => {
@@ -277,6 +280,7 @@ function normalizeQuestion(q, { allowPaid = false } = {}) {
     rating: null,
     solvedCount: 0,
     isPaidOnly,
+    ...(Number.isFinite(acceptance) && acceptance >= 0 && acceptance <= 100 ? { accuracy: acceptance } : {}),
   };
 }
 
