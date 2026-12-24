@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, memo, useMemo } from 'react';
-import { Menu, X, Compass, User, History, AlertCircle, ChevronDown, Swords, SlidersHorizontal, Heart } from 'lucide-react';
+import { Menu, X, Compass, User, History, AlertCircle, ChevronDown, Swords, SlidersHorizontal } from 'lucide-react';
 import { storage, getLastRating } from './utils/localStorage';
 import { useProblemPicker } from './hooks/useProblemPicker';
 import { useUserHandle } from './hooks/useUserHandle';
@@ -930,15 +930,17 @@ export default function App() {
 
           </div>
 
-          {/* Footer — two-tier: brand + links, then copyright meta */}
           <footer className="site-footer">
-            <div className="site-footer-row">
-              <div className="site-footer-brand">
-                <Logo size={22} />
-                <span className="site-footer-wordmark">ForgeSolve</span>
-                {/* <span className="site-footer-pill">beta</span> */}
-              </div>
-              <nav className="site-footer-links" aria-label="Footer">
+            <div className="site-footer-inner">
+              <div className="site-footer-row">
+                <div>
+                  <button type="button" className="site-footer-brand" onClick={() => switchPanel('discover')} aria-label="ForgeSolve, go to Discover">
+                    <Logo size={28} />
+                    <span className="site-footer-wordmark">ForgeSolve</span>
+                  </button>
+                  <p className="site-footer-description">A little progress, every problem.</p>
+                </div>
+                <nav className="site-footer-links" aria-label="Creator profiles">
                 <a
                   href="https://github.com/PranshuPujara"
                   target="_blank"
@@ -955,14 +957,12 @@ export default function App() {
                 >
                   <LinkedinMark size={14} /> LinkedIn
                 </a>
-              </nav>
-            </div>
-            <div className="site-footer-meta">
-              <span>© 2026 Pranshu Pujara · All rights reserved</span>
-              <span className="site-footer-dot" aria-hidden="true">·</span>
-              {/* <span className="site-footer-tagline">
-                Built with <Heart size={11} strokeWidth={2.2} fill="currentColor" /> for problem-solvers
-              </span> */}
+                </nav>
+              </div>
+              <div className="site-footer-meta">
+                <span>© 2026 Pranshu Pujara</span>
+                <span>Built for problem solvers</span>
+              </div>
             </div>
           </footer>
         </main>
