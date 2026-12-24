@@ -177,7 +177,6 @@ export default function App() {
 
   const { problem, loading, error, meta, noFriendMatch, pick, reattempt, fetchDaily, clear, loadProblem } = useProblemPicker();
   const { ready: baseReady, hasPlatform, hasDifficulty } = useReady(platform, minRating, maxRating, difficulty);
-  const ready = baseReady && (platform !== 'leetcode' || (lcAcceptance.valid && lcId.valid));
   const armory = useArmory();
 
   const gfg = useGfgHandle();
@@ -194,6 +193,8 @@ export default function App() {
   }
   const connectedCount = accounts.filter(account => account.status === 'ok').length;
   const [gfgFilters, setGfgFilters] = useState({ excludeSolved: false, onlySolved: false });
+  const ready = baseReady && (platform !== 'leetcode' || (lcAcceptance.valid && lcId.valid))
+    && !(platform === 'gfg' && gfg.isConnected && gfgFilters.onlySolved && gfg.solvedSlugs.size === 0);
   const [gfgCompanies, setGfgCompanies] = useState([]);
   const [gfgTargets, setGfgTargets] = useState(() => storage.get('gfg_targets', []));
   const [gfgCompanyList, setGfgCompanyList] = useState([]);
@@ -381,6 +382,8 @@ export default function App() {
     : difficulty || 'any';
   const hintText = !hasPlatform
     ? 'Select a platform to begin'
+    : platform === 'gfg' && gfg.isConnected && gfgFilters.onlySolved && gfg.solvedSlugs.size === 0
+      ? 'No visible GFG solves to revisit'
     : platform === 'leetcode' && (!lcAcceptance.valid || !lcId.valid)
       ? 'Check the LeetCode filter ranges'
     : !hasDifficulty
@@ -453,7 +456,8 @@ export default function App() {
                   return (
                     <label key={mode}>
                       <input type="radio" name="solve-status" value={mode}
-                        checked={solvedMode === mode} onChange={() => changeSolvedMode(mode)} />
+                        checked={solvedMode === mode} onChange={() => changeSolvedMode(mode)}
+                        disabled={platform === 'gfg' && mode === 'solved' && gfg.solvedSlugs.size === 0} />
                       <span>{label}</span>
                     </label>
                   );
@@ -464,7 +468,15 @@ export default function App() {
               <small className="solved-note">Based on recent accepted submissions only.</small>}
             {(onlyActive || excludeActive) && platform === 'gfg' && gfg.listComplete === false &&
               <small className="solved-note">Only publicly visible solves are included.</small>}
+            {platform === 'gfg' && gfg.solvedSlugs.size === 0 &&
+              <small className="solved-note">No visible solves to revisit yet.</small>}
           </>
+        )}
+        {platform === 'gfg' && !activeHandle && (
+          <div className="gfg-solve-connect">
+            <span>Connect GFG to filter solved problems.</span>
+            <button type="button" onClick={() => { switchPanel('profile'); setProfileId('gfg'); setMobileOpen(false); }}>Connect</button>
+          </div>
         )}
       </Section>
       <Section title={platform === 'codeforces' ? 'Rating Range' : 'Difficulty'} badge={diffBadge}>
@@ -658,60 +670,25 @@ export default function App() {
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Active handle pill in topbar — hidden on mobile */}
-          {platform === 'leetcode' && userHandle.lcStatus === 'ok' && (
-            <button type="button"
-              className="hide-on-mobile"
-              onClick={() => { if (typeof switchPanel === 'function') switchPanel('profile'); else setActivePanel('profile'); }}
-              style={{
-                alignItems: 'center', gap: 10, padding: '7px 16px',
-                borderRadius: 12, fontSize: 13, fontFamily: 'var(--mono)', cursor: 'pointer',
-                background: activePanel === 'profile' ? 'var(--bg-el)' : 'var(--bg-el)',
-                border: `1px solid ${activePanel === 'profile' ? 'var(--orange)' : 'var(--b1)'}`,
-                color: activePanel === 'profile' ? 'var(--orange)' : 'var(--t1)',
-                transition: 'all .2s cubic-bezier(0.16, 1, 0.3, 1)',
-                fontWeight: 800,
-                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(0, 0, 0, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
-              }}
-              onMouseEnter={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--orange)'; e.currentTarget.style.color = 'var(--orange)'; e.currentTarget.style.transform = 'translateY(-1px)'; } }}
-              onMouseLeave={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--b1)'; e.currentTarget.style.color = 'var(--t1)'; e.currentTarget.style.transform = ''; } }}
-            >
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--orange)', flexShrink: 0, boxShadow: '0 0 8px var(--orange)' }} />
-              <span>@{userHandle.lcHandle}</span>
-              <span style={{ color: 'var(--b2)', margin: '0 -2px' }}>|</span>
-              <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: activePanel === 'profile' ? 'var(--orange)' : 'var(--t2)' }} title="LeetCode Solved">
-                {userHandle.lcSolvedCount.toLocaleString()} AC
-              </span>
-            </button>
-          )}
-          {platform === 'codeforces' && userHandle.status === 'ok' && (
-            <button type="button"
-              className="hide-on-mobile"
-              onClick={() => { if (typeof switchPanel === 'function') switchPanel('profile'); else setActivePanel('profile'); }}
-              style={{
-                alignItems: 'center', gap: 10, padding: '7px 16px',
-                borderRadius: 12, fontSize: 13, fontFamily: 'var(--mono)', cursor: 'pointer',
-                background: activePanel === 'profile' ? 'var(--primary-bg)' : 'var(--bg-el)',
-                border: `1px solid ${activePanel === 'profile' ? 'var(--primary)' : 'var(--b1)'}`,
-                color: activePanel === 'profile' ? 'var(--primary)' : 'var(--t1)',
-                transition: 'all .2s cubic-bezier(0.16, 1, 0.3, 1)',
-                fontWeight: 800,
-                boxShadow: activePanel === 'profile' ? '0 4px 12px rgba(0, 0, 0, 0.15)' : '0 2px 5px rgba(0,0,0,0.2)',
-              }}
-              onMouseEnter={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)'; } }}
-              onMouseLeave={e => { if (activePanel !== 'profile') { e.currentTarget.style.borderColor = 'var(--b1)'; e.currentTarget.style.color = 'var(--t1)'; e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = '0 2px 5px rgba(0,0,0,0.2)'; } }}
-              onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.96)'; }}
-              onMouseUp={e => { e.currentTarget.style.transform = activePanel !== 'profile' ? 'translateY(-1px)' : ''; }}
-            >
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', flexShrink: 0, boxShadow: '0 0 8px var(--success)' }} />
-              <span>@{userHandle.handle}</span>
-              <span style={{ color: 'var(--b2)', margin: '0 -2px' }}>|</span>
-              <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: activePanel === 'profile' ? 'var(--primary)' : 'var(--t2)' }} title="Problems Solved">
-                {userHandle.solvedCount.toLocaleString()} AC
-              </span>
-            </button>
-          )}
-          <StreakBadge />
+          {((platform === 'leetcode' && userHandle.lcStatus === 'ok') ||
+            (platform === 'codeforces' && userHandle.status === 'ok') ||
+            (platform === 'gfg' && gfg.isConnected)) && (() => {
+              const account = platform === 'leetcode'
+                ? { handle: userHandle.lcHandle, count: userHandle.lcSolvedCount, name: 'LeetCode' }
+                : platform === 'codeforces'
+                  ? { handle: userHandle.handle, count: userHandle.solvedCount, name: 'Codeforces' }
+                  : { handle: gfg.handle, count: gfg.solvedCount, name: 'GFG' };
+              return (
+                <button type="button" className="header-account hide-on-mobile"
+                  onClick={() => { switchPanel('profile'); setProfileId(platform); }}
+                  aria-label={`Open ${account.name} profile for ${account.handle}, ${account.count.toLocaleString()} problems solved`}>
+                  <span className="header-account-dot" aria-hidden="true" />
+                  <span className="header-account-handle">@{account.handle}</span>
+                  <span className="header-account-count"><strong>{account.count.toLocaleString()}</strong> solved</span>
+                </button>
+              );
+            })()}
+          <StreakBadge problem={problem} />
           {/* Mobile toggle — visible on Discover panel only (filters live there) */}
           <button
             type="button"

@@ -758,6 +758,11 @@ main.main-pad-mobile {
   font-weight: 700;
 }
 .solved-filter input:focus-visible + span { outline: 2px solid var(--primary); }
+.solved-filter input:disabled { cursor: not-allowed; }
+.solved-filter input:disabled + span { opacity: .5; }
+.gfg-solve-connect { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; color: var(--t2); font-size: 12px; line-height: 1.5; }
+.gfg-solve-connect span { flex: 1 1 150px; }
+.gfg-solve-connect button { min-height: 40px; padding: 0 12px; border: 1px solid var(--b1); border-radius: 8px; background: var(--bg-el); color: var(--primary); font-weight: 700; cursor: pointer; }
 @media (pointer: coarse) {
   .solved-filter span { min-height: 44px; }
 }
@@ -800,3 +805,29 @@ main.main-pad-mobile {
   line-height: 1.4;
 }
 .solve-status svg { flex-shrink: 0; }
+
+.header-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--b1);
+  border-radius: 10px;
+  background: var(--bg-el);
+  color: var(--t1);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.header-account:hover { border-color: var(--primary); }
+.header-account:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.header-account-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--primary); }
+.header-account-handle { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.header-account-count { padding-left: 10px; border-left: 1px solid var(--b1); color: var(--t2); white-space: nowrap; }
+.header-account-count strong { color: var(--t1); font-variant-numeric: tabular-nums; }
+.header-streak { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 11px; border: 1px solid var(--b1); border-radius: 10px; color: var(--t2); font-size: 12px; white-space: nowrap; }
+.header-streak.is-active { color: var(--warning); background: var(--warning-bg); }
+.header-streak strong { font-variant-numeric: tabular-nums; }
