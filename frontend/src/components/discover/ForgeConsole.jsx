@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Zap, CalendarDays, AlertCircle, Flame, Target, Rocket, Shuffle, Hammer, CornerDownLeft } from 'lucide-react';
+import { Zap, CalendarDays, AlertCircle, Flame, Target, Rocket, Shuffle, Hammer, CornerDownLeft, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import { filterModeLabel } from '../filters/FilterModeSelector';
 import { ForgeScene } from '../forge/ForgeScene';
 import { ArmoryRack } from '../forge/ArmoryRack';
@@ -83,7 +83,7 @@ export function ForgeConsole({
   filterMode = 'none', smartMode = false, excludeActive = false, onlyActive = false,
   lcTagMatch = 'any', lcAcceptance = null, lcIdRange = null,
   handleLabel = null, ready, hasPlatform = true, hintText = null, loading = false,
-  onPick, onDaily, onPreset, armory = [], dailyCard = null, problem = null, session, onReveal, problemShortcut,
+  onPick, onDaily, onPreset, onOpenFilters, filtersOpen = false, armory = [], dailyCard = null, problem = null, session, onReveal, problemShortcut,
 }) {
   const accent = 'var(--primary)';
   const isCF = platform === 'codeforces';
@@ -113,7 +113,18 @@ export function ForgeConsole({
   const weapon = problem && compact ? (session?.result?.weapon || weaponFor(problem)) : weaponFor(isCF ? { rating: maxRating } : { difficulty });
   const trophies = armory.slice(0, 3);
   return (
-    <div className="anim-up" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14, ['--hot']: hot }}>
+    <div className={`anim-up${compact ? '' : ' fg-mobile-first'}`} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14, ['--hot']: hot }}>
+      {!compact && onOpenFilters && (
+        <button type="button" className="fg-mobile-filter-entry" onClick={onOpenFilters}
+          aria-controls="sidebar" aria-expanded={filtersOpen}>
+          <span className="fg-mobile-filter-icon"><SlidersHorizontal size={18} aria-hidden="true" /></span>
+          <span className="fg-mobile-filter-copy">
+            <strong>Choose platform &amp; filters</strong>
+            <small>{PLATFORM_LABEL[platform] || 'Choose a platform'} · {level || 'Any level'}{tags.length > 0 ? ` · ${tags.length} ${tags.length === 1 ? 'topic' : 'topics'}` : ''}</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      )}
       {compact ? <>
         <div className="fg-compact" style={{ '--hot': hot }}>
           <Flame size={14} strokeWidth={2} color={hot} />
@@ -122,6 +133,8 @@ export function ForgeConsole({
           <span style={{ color: level ? 'var(--t2)' : 'var(--t3)', fontWeight: 600, textTransform: 'capitalize' }}>{level || 'any'}</span>
           {tags.length > 0 && <><span style={{ color: 'var(--b2)' }}>·</span><span style={{ color: 'var(--t2)', fontWeight: 600 }}>{tags.join(', ')}</span></>}
           {mods.map(m => <span key={m} className="fg-mod" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>{m}</span>)}
+          {onOpenFilters && <button type="button" className="fg-mobile-filter-edit" onClick={onOpenFilters}
+            aria-controls="sidebar" aria-expanded={filtersOpen}><SlidersHorizontal size={15} aria-hidden="true" /> Edit filters</button>}
         </div>
         <CtaRow ready={ready} dailyReady={ready || platform === 'leetcode'} loading={loading} onPick={onPick} onDaily={onDaily} />
         {hintText && !loading && (

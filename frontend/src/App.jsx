@@ -169,6 +169,7 @@ export default function App() {
   const [activePanel, setActivePanel] = useState('discover'); // 'discover' | 'profile' | 'history'
   const [reattemptId, setReattemptId] = useState(null); // tracks active re-attempt for banner
   const mainRef = useRef(null);
+  const filterScrollRef = useRef(null);
 
   const [excludeSolved, setExcludeSolved] = useState(() => storage.get('excludeSolved', false));
   const [showOnlySolved, setShowOnlySolved] = useState(() => storage.get('showOnlySolved', false));
@@ -615,7 +616,7 @@ export default function App() {
       </nav>
 
       {/* Scrollable section content — use visibility toggling so components stay mounted */}
-      <div className="sidebar-scroll" style={{ flex: 1, overflowY: 'auto' }}>
+      <div ref={filterScrollRef} className="sidebar-scroll" style={{ flex: 1, overflowY: 'auto' }}>
         <div style={{ display: activePanel === 'discover' ? 'block' : 'none' }}>
           {filterContentJSX}
         </div>
@@ -703,6 +704,8 @@ export default function App() {
             className={activePanel === 'discover' ? '' : 'hidden-mobile-toggle'}
             onClick={() => setMobileOpen(v => !v)}
             aria-label={mobileOpen ? 'Close filters' : 'Open filters'}
+            aria-controls="sidebar"
+            aria-expanded={mobileOpen}
             style={{
               display: 'none', alignItems: 'center', gap: 6,
               minHeight: 40, minWidth: 44,
@@ -812,6 +815,11 @@ export default function App() {
                   onPick={handlePick}
                   onDaily={handleDaily}
                   onPreset={applyPreset}
+                  onOpenFilters={() => {
+                    if (filterScrollRef.current) filterScrollRef.current.scrollTop = 0;
+                    setMobileOpen(true);
+                  }}
+                  filtersOpen={mobileOpen}
                   armory={armory.items}
                   problem={!error ? problem : null}
                   session={forge}
@@ -1058,7 +1066,7 @@ export default function App() {
           header div:last-child button:not(#mob-toggle){display:none!important}
           #sidebar{
             position:fixed!important;top:50px!important;left:0!important;bottom:0!important;
-            z-index:45!important;width:340px!important;
+            z-index:45!important;width:min(340px, calc(100vw - 24px))!important;
             transform:${mobileOpen ? 'translateX(0)' : 'translateX(-100%)'}!important;
             transition:transform .25s cubic-bezier(.16,1,.3,1)!important;
             box-shadow:${mobileOpen ? '4px 0 40px #00000090' : 'none'}!important;
