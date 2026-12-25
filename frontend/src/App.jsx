@@ -656,12 +656,16 @@ export default function App() {
         <button
           type="button"
           onClick={() => {
-            // From Profile/History → return to Discover and open the sidebar/drawer.
-            // From Discover → just toggle the sidebar/drawer.
-            if (activePanel !== 'discover') switchPanel('discover');
-            setMobileOpen(true);
+            if (activePanel !== 'discover') {
+              switchPanel('discover');
+              setMobileOpen(true);
+            } else if (window.matchMedia('(max-width: 768px)').matches) {
+              setMobileOpen(open => !open);
+            } else {
+              setMobileOpen(true);
+            }
           }}
-          title="Go to Discover"
+          title="Discover and filters"
           style={{
             display: 'flex', alignItems: 'center', gap: 11,
             background: 'transparent', border: 'none', padding: 0,
