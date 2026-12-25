@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Trash2, AlertCircle, ExternalLink, Swords, Clock } from 'lucide-react';
 import './history.css';
 import { getHistory, clearHistory } from '../../utils/localStorage';
@@ -332,6 +332,7 @@ function HistoryPage({ history, onReattempt, onClear }) {
   const [query, setQuery] = useState('');
   const [platform, setPlatform] = useState('all');
   const [confirm, setConfirm] = useState(false);
+  const clearButtonRef = useRef(null);
   const filtered = history.filter(item =>
     (platform === 'all' || getPlatform(item) === platform) &&
     getDisplayId(item).toLowerCase().includes(query.trim().toLowerCase()));
@@ -340,6 +341,16 @@ function HistoryPage({ history, onReattempt, onClear }) {
   return (
     <section className="history-page" aria-label="Practice history">
       {!history.length ? <div className="history-empty"><Clock size={24} /><strong>Your history starts here</strong><p>Problems you discover will appear here for another attempt.</p></div> : <>
+        <div className="history-manage">
+          <span>{history.length} {history.length === 1 ? 'problem' : 'problems'} saved</span>
+          <button ref={clearButtonRef} type="button" aria-expanded={confirm} aria-controls="history-clear-confirmation"
+            onClick={() => setConfirm(value => !value)}><Trash2 size={15} /> Clear history</button>
+        </div>
+        {confirm && <div id="history-clear-confirmation" className="history-clear" role="group" aria-label="Confirm clearing history">
+          <p>Clear all {history.length} saved {history.length === 1 ? 'problem' : 'problems'} on this device? This cannot be undone.</p>
+          <button type="button" autoFocus onClick={() => { setConfirm(false); clearButtonRef.current?.focus(); }}>Cancel</button>
+          <button type="button" className="history-danger" onClick={() => { onClear(); setConfirm(false); }}>Clear all</button>
+        </div>}
         <div className="history-toolbar">
           <label className="history-search"><span className="history-label">Search history</span>
             <input type="search" placeholder="Search by problem ID or name" value={query} onChange={e => setQuery(e.target.value)} />
@@ -351,7 +362,7 @@ function HistoryPage({ history, onReattempt, onClear }) {
             </select>
           </label>
         </div>
-        <div className="history-meta"><span aria-live="polite">{filtered.length} {filtered.length === 1 ? 'problem' : 'problems'}{filtered.length !== history.length ? ' found' : ' saved'} · newest first</span><span>Up to 200 stored on this device</span></div>
+        <div className="history-meta"><span aria-live="polite">{filtered.length !== history.length ? `${filtered.length} ${filtered.length === 1 ? 'result' : 'results'} · ` : ''}Newest first</span><span>Up to 200 stored on this device</span></div>
         {filtered.length ? <ol className="history-list">
           {filtered.map(item => {
             const id = getDisplayId(item);
@@ -369,10 +380,6 @@ function HistoryPage({ history, onReattempt, onClear }) {
             </li>;
           })}
         </ol> : <div className="history-empty"><strong>No matching problems</strong><p>Try a different search or platform.</p><button type="button" onClick={() => { setQuery(''); setPlatform('all'); }}>Clear filters</button></div>}
-        <div className="history-clear">
-          {confirm ? <><span>Clear all {history.length} saved problems?</span><button type="button" onClick={() => setConfirm(false)}>Cancel</button><button type="button" className="history-danger" onClick={() => { onClear(); setConfirm(false); }}>Clear all</button></> :
-            <button type="button" onClick={() => setConfirm(true)}><Trash2 size={15} /> Clear history</button>}
-        </div>
       </>}
     </section>
   );
