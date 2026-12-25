@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, memo, useMemo } from 'react';
 import { Menu, X, Compass, User, History, AlertCircle, ChevronDown, Swords, SlidersHorizontal } from 'lucide-react';
 import { storage, getLastRating } from './utils/localStorage';
+import { getFilterDefaults } from './utils/filterDefaults';
 import { useProblemPicker } from './hooks/useProblemPicker';
 import { useUserHandle } from './hooks/useUserHandle';
 
@@ -34,15 +35,7 @@ import { PotdHub, CompanyPicker, GfgInsightsPanel, GauntletPanel } from './compo
 
 /* ── Saved defaults ─────────────────────────────── */
 const saved = storage.get('filters', {});
-const D = {
-  platform: saved.platform || 'codeforces',
-  tags: saved.tags || [],
-  minRating: saved.minRating || 1000,
-  maxRating: saved.maxRating || 1600,
-  difficulty: saved.difficulty || null,
-  filterMode: saved.filterMode || 'none',
-  smartMode: saved.smartMode || false,
-};
+const D = getFilterDefaults(saved);
 
 const SIDEBAR_MIN_WIDTH = 304;
 const SIDEBAR_MAX_WIDTH = 520;
