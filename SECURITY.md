@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-SolveForge is an actively maintained open-source project. Security fixes are applied to the latest commit on the `main` branch.
+ForgeSolve is an actively maintained open-source project. Security fixes are applied to the latest commit on the `main` branch.
 
 | Version | Supported          |
 | ------- | ------------------ |
@@ -11,7 +11,7 @@ SolveForge is an actively maintained open-source project. Security fixes are app
 
 ## Reporting a Vulnerability
 
-We take the security and integrity of SolveForge seriously. If you discover a security vulnerability, please do **NOT** open a public issue.
+We take the security and integrity of ForgeSolve seriously. If you discover a security vulnerability, please do **NOT** open a public issue.
 
 Instead, please report the vulnerability privately by contacting the maintainer:
 - **Maintainer**: Pranshu Pujara
@@ -29,7 +29,7 @@ Please include:
 - Once fixed, we will publicly credit your contribution (unless you prefer to remain anonymous).
 
 ## Architecture & Security Model
-- **No Database**: SolveForge does not store credentials, passwords, or personal data on servers.
+- **No Database**: ForgeSolve does not store credentials, passwords, or personal data on servers.
 - **Client Storage**: User data is confined to the client's local storage in their own browser.
 - **Rate Limiting**: Backend endpoints are rate-limited to 30 requests per minute per IP to protect public CP APIs and mitigate abuse.
 

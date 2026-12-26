@@ -96,12 +96,18 @@ async function boot(t, { env = {}, catalog } = {}) {
   const svc = require('../services/gfgService');
   const router = require('../routes/gfg');
   const app = express(); app.use(express.json()); app.use('/api/gfg', router);
+  app.use('/api/problems', require('../routes/problems'));
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
-  const base = `http://127.0.0.1:${server.address().port}/api/gfg`;
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const base = origin + '/api/gfg';
   const call = async (p, init) => { const r = await fetch(base + p, init); const text = await r.text(); let body; try { body = JSON.parse(text); } catch { body = text; } return { status: r.status, body }; };
   const post = (p, body) => call(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   t.after(async () => { server.closeAllConnections && server.closeAllConnections(); await new Promise((r) => server.close(r)); await fake.close(); flush(); });
-  return { fake, svc, call, post };
+  const pickDaily = async (init = {}) => {
+    const r = await fetch(origin + '/api/problems/daily', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform: 'gfg' }), ...init });
+    return { status: r.status, body: await r.json() };
+  };
+  return { fake, svc, call, post, pickDaily };
 }
 const ago = (s) => Math.floor(Date.now() / 1000) - s;
 
@@ -157,6 +163,71 @@ test('GET /tags: popularity ordered, noise free, counts included', async (t) => 
 test('GET /companies', async (t) => {
   const { call } = await boot(t);
   const r = await call('/companies?limit=3'); assert.equal(r.status, 200); assert.equal(r.body.companies.length, 3); assert.ok(['Amazon', 'Google', 'Microsoft', 'Flipkart'].includes(r.body.companies[0].name)); assert.ok(r.body.companies[0].count >= r.body.companies[1].count && r.body.companies[1].count >= r.body.companies[2].count);
+});
+
+test('GFG daily card and picker do not wait for a cold or in-flight catalog; warm metadata is reused', async (t) => {
+  const { call, pickDaily, fake, svc } = await boot(t);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 7200_000).toISOString();
+  const date = now.toISOString().slice(0, 10);
+  const officialUrl = fake.catalog[3].url + '?daily=1';
+  const official = { ...fake.catalog[3], url: officialUrl, topics: ['Graph'], companies: [], accuracy: 25 };
+  let releaseCatalog, catalogStarted, prewarm;
+  const gate = new Promise((resolve) => { releaseCatalog = resolve; });
+  const started = new Promise((resolve) => { catalogStarted = resolve; });
+  fake.h.override = async (req, res, { u, send }) => {
+    if (u.pathname === '/daily') {
+      send(200, { data: { date, expiresAt, remainingSeconds: 7200, problem: official } });
+      return true;
+    }
+    if (u.pathname === '/catalog/problems') {
+      catalogStarted();
+      await gate;
+      send(200, { data: { partial: false, problems: fake.catalog } });
+      return true;
+    }
+    return false;
+  };
+  const bounded = () => ({ signal: AbortSignal.timeout(2000) });
+  const assertOfficial = (r, picker = false) => {
+    assert.equal(r.status, 200);
+    assert.equal(r.body.date, date);
+    assert.equal(r.body.problem.id, 'gfg-problem-3');
+    assert.equal(r.body.problem.url, officialUrl);
+    assert.deepEqual(r.body.problem.tags, ['graph']);
+    if (picker) {
+      assert.deepEqual(r.body.meta, { platform: 'gfg', fallback: false, expiresAt });
+    } else {
+      assert.equal(r.body.fallback, false);
+      assert.equal(r.body.expiresAt, expiresAt);
+      assert.equal(r.body.remainingSeconds, 7200);
+    }
+  };
+  try {
+    assertOfficial(await call('/potd', bounded()));
+    assertOfficial(await pickDaily(bounded()), true);
+    assert.equal(fake.log.filter((l) => l.path === '/catalog/problems').length, 0, 'daily lookup must not start the catalog');
+
+    // Simulate server startup prewarming the catalog while someone visits Discover.
+    prewarm = svc.getAllProblems();
+    await started;
+    const [card, picker] = await Promise.all([call('/potd', bounded()), pickDaily(bounded())]);
+    assertOfficial(card);
+    assertOfficial(picker, true);
+    assert.equal(fake.log.filter((l) => l.path === '/catalog/problems').length, 1);
+
+    releaseCatalog();
+    const pool = await prewarm;
+    const warm = await call('/potd', bounded());
+    assert.equal(warm.status, 200);
+    assert.deepEqual(warm.body.problem, pool.find((p) => p.titleSlug === official.slug));
+    assert.equal(warm.body.expiresAt, expiresAt);
+    assert.equal(warm.body.fallback, false);
+    assert.equal(fake.log.filter((l) => l.path === '/catalog/problems').length, 1, 'use cached enrichment only');
+  } finally {
+    releaseCatalog();
+    if (prewarm) await prewarm;
+  }
 });
 
 test('GET /potd: countdown, solved/streak with handle, at-risk logic, deterministic fallback', async (t) => {

@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea or feature for SolveForge
+about: Suggest an idea or feature for ForgeSolve
 title: '[FEAT] '
 labels: enhancement
 assignees: ''
@@ -16,7 +16,7 @@ A clear and concise description of what you want to happen.
 A clear and concise description of any alternative solutions or features you've considered.
 
 **Technical Feasibility / Notes**
-Does this fit SolveForge's stateless backend and client-owned storage model? Does it rely on public APIs?
+Does this fit ForgeSolve's stateless backend and client-owned storage model? Does it rely on public APIs?
 
 **Additional Context**
 Add any mockups, links to competitive programming platforms, or other context here.

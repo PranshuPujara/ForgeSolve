@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Operating manual and technical guidelines for AI agents working on **SolveForge** (formerly ForgeSolve).
+Operating manual and technical guidelines for AI agents working on **ForgeSolve**.
 
 ---
 
 ## 1. Project Overview & Mental Model
 
-SolveForge is a competitive programming discovery and practice platform. It helps CP athletes find practice problems tailored to their skill level, track solves in real-time, collaborate through friend filtering, and build practice streaks.
+ForgeSolve is a competitive programming discovery and practice platform. It helps CP athletes find practice problems tailored to their skill level, track solves in real-time, collaborate through friend filtering, and build practice streaks.
 
 ### Key Tenets
 1. **Stateless Backend**: The backend (`backend/`) has **no database**. It is a lightweight caching, aggregation, and filtering proxy over external APIs (Codeforces API, Alfa LeetCode API upstream with GraphQL/snapshot fallbacks) and static datasets (GeeksforGeeks).

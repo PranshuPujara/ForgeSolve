@@ -1,6 +1,6 @@
-# Contributing to SolveForge
+# Contributing to ForgeSolve
 
-Thank you for your interest in contributing to **SolveForge**! We welcome bug reports, feature suggestions, documentation enhancements, and pull requests from developers of all experience levels.
+Thank you for your interest in contributing to **ForgeSolve**! We welcome bug reports, feature suggestions, documentation enhancements, and pull requests from developers of all experience levels.
 
 Please review this guide before submitting a contribution.
 
@@ -20,7 +20,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](./
 - **Git**
 
 ### Repository Structure
-SolveForge is a lightweight monorepo containing two decoupled packages:
+ForgeSolve is a lightweight monorepo containing two decoupled packages:
 - `backend/` — Node.js + Express 4 REST API (CommonJS)
 - `frontend/` — React 18 + Vite 5 + Tailwind CSS 4 (ES Modules)
 
@@ -62,7 +62,7 @@ There is no root workspace package manager; dependencies are installed independe
 ## Development Guidelines
 
 ### 1. Stateless Backend Philosophy
-- **Never add a database or server-side session store.** SolveForge is architected to be completely stateless.
+- **Never add a database or server-side session store.** ForgeSolve is architected to be completely stateless.
 - Heavy external datasets (such as Codeforces problem lists) are cached in memory using `node-cache`.
 - **Immutability Warning**: `backend/utils/cache.js` has `useClones: false`. Objects returned from `cache.get(...)` are references. **Do not mutate them** — copy them with spread operators (`[...items]`) before filtering or modifying.
 

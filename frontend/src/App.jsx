@@ -52,7 +52,7 @@ const useReady = (platform, minRating, maxRating, difficulty) => {
 const Logo = ({ size = 28 }) => (
   <img
     src="/forgesolve-brand.png"
-    alt="SolveForge logo"
+    alt="ForgeSolve logo"
     width={size}
     height={size}
     style={{ display: 'block', flexShrink: 0, borderRadius: Math.max(8, Math.floor(size * 0.22)), objectFit: 'cover' }}

@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Create a report to help us improve SolveForge
+about: Create a report to help us improve ForgeSolve
 title: '[BUG] '
 labels: bug
 assignees: ''

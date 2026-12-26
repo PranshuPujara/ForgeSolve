@@ -117,7 +117,9 @@ async function getProblemBySlug(slug) { return (await getAllProblems()).find((p)
 async function getDailyProblem() {
   try {
     const d = await client.get('/daily', { retries: 1 });
-    const pool = await getAllProblems().catch(() => []);
+    // The official daily payload is usable on its own. Enrich from an available
+    // catalog, but never block on a cold or already-running catalog fetch.
+    const pool = cache.get(POOL_KEY) || state.lastGood || [];
     const fromPool = pool.find((p) => p.titleSlug === d.problem.slug);
     const problem = fromPool || toProblem(d.problem);
     if (!problem) throw new client.GfgApiError('POTD payload unusable.', 502, 'GFG_API_BAD_RESPONSE');
